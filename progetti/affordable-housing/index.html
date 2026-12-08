@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>L'affitto giusto · Canone concordato a Torino · Open City Map</title>
+<meta name="description" content="Le zone dell'accordo territoriale di Torino isolato per isolato, con un calcolatore del canone concordato.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Public+Sans:wght@400;500;650&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  /* Stessi colori e caratteri della pagina GTT, così il sito resta coerente.
+     I colori delle ZONE invece stanno nel JavaScript (VALORI, in fondo alla pagina). */
+  :root {
+    --sans: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
+    --nav-h: 56px;
+
+    --bg: #eef1f3;
+    --surface: #f8f9fa;
+    --ink: #142033;
+    --muted: #586375;
+    --line: rgba(20, 32, 51, 0.14);
+    --accent: #0b6b7c;
+    --accent-ink: #ffffff;
+    --map-bg: #e3e7ea;
+    --nav-bg: rgba(238, 241, 243, 0.88);
+    --panel-bg: rgba(248, 249, 250, 0.95);
+    --btn-bg: #ffffff;
+    --btn-hover: #e9edf0;
+    --focus: #1f6fd1;
+    --error: #c0392b;
+    --mask: rgba(238, 241, 243, 0.55);   /* velo su tutto ciò che sta fuori Torino */
+    --city-line: #2c3a4d;                /* linea del confine comunale */
+    --shadow: 0 10px 30px rgba(20, 32, 51, 0.12);
+    color-scheme: light;
+
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #12171e;
+      --surface: #1a2029;
+      --ink: #e8ecf1;
+      --muted: #9aa5b3;
+      --line: rgba(255, 255, 255, 0.12);
+      --accent: #5fc4d6;
+      --accent-ink: #0d1a20;
+      --map-bg: #161b22;
+      --nav-bg: rgba(18, 23, 30, 0.86);
+      --panel-bg: rgba(26, 32, 41, 0.94);
+      --btn-bg: #232a34;
+      --btn-hover: #2d3642;
+      --focus: #7fb4ff;
+      --error: #ff6b5e;
+      --mask: rgba(10, 13, 18, 0.5);
+      --city-line: #eef1f5;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #12171e;
+    --surface: #1a2029;
+    --ink: #e8ecf1;
+    --muted: #9aa5b3;
+    --line: rgba(255, 255, 255, 0.12);
+    --accent: #5fc4d6;
+    --accent-ink: #0d1a20;
+    --map-bg: #161b22;
+    --nav-bg: rgba(18, 23, 30, 0.86);
+    --panel-bg: rgba(26, 32, 41, 0.94);
+    --btn-bg: #232a34;
+    --btn-hover: #2d3642;
+    --focus: #7fb4ff;
+    --error: #ff6b5e;
+    --mask: rgba(10, 13, 18, 0.5);
+    --city-line: #eef1f5;
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    color-scheme: dark;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; }
+  html { background: var(--map-bg); }
+  body {
+    margin: 0;
+    background: var(--map-bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 0.875rem;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+  a { color: var(--accent); }
+  a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible {
+    outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px;
+  }
+
+  /* mappa a tutto schermo */
+  #map { position: fixed; inset: 0; z-index: 0; background: var(--map-bg); }
+  .leaflet-container { font-family: var(--sans); background: var(--map-bg); }
+  .leaflet-bottom { bottom: env(safe-area-inset-bottom, 0px); }
+  .leaflet-control-attribution { background: var(--panel-bg) !important; color: var(--muted); font-size: 0.6875rem; border-top-left-radius: 6px; }
+  .leaflet-control-attribution a { color: var(--muted); }
+  .leaflet-control-scale-line { background: var(--panel-bg); color: var(--ink); border-color: var(--muted); }
+  .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--panel-bg); color: var(--ink); box-shadow: var(--shadow); }
+  .leaflet-popup-content { margin: 12px 16px; font-size: 0.8125rem; line-height: 1.45; min-width: 200px; }
+  .leaflet-container a.leaflet-popup-close-button { color: var(--muted); }
+
+  /* fumetto dell'isolato */
+  .pp-zona { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; font-family: var(--display); font-weight: 600; font-size: 1.375rem; line-height: 1.1; }
+  .pp-range { margin: 0 0 8px; color: var(--muted); }
+  .pp-tab { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  .pp-tab td { padding: 3px 0; border-top: 1px solid var(--line); }
+  .pp-tab td:last-child { text-align: right; font-weight: 650; white-space: nowrap; padding-left: 16px; }
+  .pp-tab tr.gap td { border-top: 2px solid var(--line); }
+  .pp-unit { margin: 8px 0 0; font-size: 0.75rem; color: var(--muted); }
+
+  /* confine di Torino e velo su ciò che sta fuori, come nella mappa dei servizi */
+  .city-mask { fill: var(--mask); stroke: none; }
+  .city-line { fill: none; stroke: var(--city-line); stroke-width: 1.5; }
+
+  /* quadratino colorato della zona (legenda, fumetto, menu) */
+  .sw { display: inline-block; flex: none; width: 14px; height: 14px; border-radius: 3px; background: var(--c); }
+
+  /* barra in alto */
+  .top {
+    position: fixed;
+    top: env(safe-area-inset-top, 0px);
+    left: 0; right: 0;
+    z-index: 9;
+    height: var(--nav-h);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 0 clamp(16px, 4vw, 40px);
+    background: var(--nav-bg);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { font-family: var(--display); font-weight: 600; font-size: 1.4rem; color: var(--ink); text-decoration: none; white-space: nowrap; }
+  .back { margin-left: auto; font-size: 0.875rem; color: var(--muted); text-decoration: none; white-space: nowrap; }
+  .back:hover { color: var(--ink); }
+
+  /* pannello */
+  .panel {
+    position: fixed;
+    z-index: 5;
+    top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 16px);
+    left: 16px;
+    width: 340px;
+    max-width: calc(100% - 32px);
+    max-height: calc(100% - var(--nav-h) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 48px);
+    overflow: auto;
+    padding: 18px 18px 14px;
+    background: var(--panel-bg);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: var(--shadow);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+  .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .panel h1 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 1.75rem; line-height: 1; }
+  .sub { margin: 6px 0 0; color: var(--muted); }
+  .status { margin: 4px 0 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .status.error { color: var(--error); }
+  .panel-toggle { display: none; flex: none; padding: 6px 10px; font: 500 0.8125rem/1 var(--sans); color: var(--ink); background: var(--btn-bg); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+
+  .sec { margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--line); }
+  .sec h2 { margin: 0 0 8px; font-size: 0.875rem; font-weight: 650; }
+
+  /* legenda: ogni riga è un pulsante che mette in evidenza la sua zona */
+  .legend { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+  .lg {
+    display: flex; align-items: center; gap: 8px; width: 100%;
+    padding: 5px 6px; font: inherit; color: var(--ink); text-align: left;
+    background: none; border: 1px solid transparent; border-radius: 8px; cursor: pointer;
+  }
+  .lg:hover { background: var(--btn-hover); }
+  .lg[aria-pressed="true"] { background: var(--btn-bg); border-color: var(--line); font-weight: 650; }
+  .lg .val { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 400; }
+  .hint { margin: 6px 0 0; font-size: 0.75rem; color: var(--muted); }
+
+  /* calcolatore */
+  .field { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 10px; }
+  .field > span { font-weight: 500; }
+  .field select, .field input {
+    width: 160px; padding: 7px 10px;
+    font: 400 0.875rem/1.3 var(--sans); color: var(--ink);
+    background: var(--btn-bg); border: 1px solid var(--line); border-radius: 8px;
+  }
+  .field input { text-align: right; font-variant-numeric: tabular-nums; }
+  .mq { display: flex; align-items: center; gap: 6px; }
+  .mq input { width: 110px; }
+  /* sul telefono, sotto i 16px il browser ingrandisce la pagina quando tocchi la casella */
+  @media (max-width: 640px) { .field select, .field input { font-size: 16px; } }
+
+  /* sub-fascia: tre pulsanti affiancati (sono radio button travestiti) */
+  .seg { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; width: 160px; }
+  .seg label { flex: 1; }
+  .seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .seg span {
+    display: block; padding: 7px 0; text-align: center; cursor: pointer;
+    background: var(--btn-bg); font-weight: 500; font-variant-numeric: tabular-nums;
+  }
+  .seg label + label span { border-left: 1px solid var(--line); }
+  .seg input:checked + span { background: var(--ink); color: var(--surface); }
+  .seg input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: -2px; }
+  .seg input:disabled + span { opacity: 0.4; cursor: not-allowed; }
+
+  .result { margin: 12px 0 0; padding: 12px; background: var(--btn-bg); border: 1px solid var(--line); border-radius: 10px; font-variant-numeric: tabular-nums; }
+  .result .lbl { margin: 0; color: var(--muted); font-size: 0.75rem; }
+  .result .big { margin: 0 0 8px; font-family: var(--display); font-weight: 600; font-size: 1.75rem; line-height: 1.1; }
+  .result .row { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding-top: 4px; border-top: 1px solid var(--line); }
+  .result .row + .row { margin-top: 4px; }
+  .result .row b { font-weight: 650; }
+
+  /* frase d'ingresso e pulsante "Cosa sono gli accordi territoriali?" */
+  .lead { margin: 14px 0 0; }
+  .lead p { margin: 0 0 10px; font-size: 0.9375rem; line-height: 1.45; }
+  .btn-info {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 14px; font-weight: 650; font-size: 0.8125rem;
+    color: var(--accent-ink); background: var(--accent);
+    border-radius: 999px; text-decoration: none;
+  }
+  .btn-info::after { content: "↓"; }
+  .btn-info:hover { filter: brightness(1.08); }
+
+  /* sezione in fondo al pannello */
+  .info p { margin: 0 0 10px; }
+  .info h3 { margin: 16px 0 6px; font-size: 0.8125rem; font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+  .info:focus { outline: none; }
+  .zone-list, .contracts, .docs { margin: 0 0 10px; padding: 0; list-style: none; }
+  .zone-list li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+  .zone-list li .val { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+  .contracts li { padding: 4px 0; border-bottom: 1px solid var(--line); }
+  .contracts b { font-weight: 650; }
+  .docs li { padding: 3px 0; }
+  .docs a { font-weight: 500; }
+  .docs a::after { content: " ↗"; }
+  .to-top { display: inline-block; margin-top: 4px; font-size: 0.8125rem; font-weight: 650; text-decoration: none; }
+  .hint a { color: var(--accent); }
+  .note { margin: 14px 0 0; font-size: 0.75rem; color: var(--muted); }
+  .note a { color: inherit; }
+
+  .controls { position: fixed; z-index: 5; top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 16px); right: 16px; display: flex; flex-direction: column; gap: 6px; }
+  .controls button { width: 40px; height: 40px; font: 500 1.125rem/1 var(--sans); color: var(--ink); background: var(--btn-bg); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; box-shadow: var(--shadow); }
+  .controls button:hover { background: var(--btn-hover); }
+  .controls svg { display: block; margin: auto; }
+
+  @media (max-width: 640px) {
+    .brand { font-size: 1.25rem; }
+    .panel {
+      top: auto;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 28px);
+      left: 12px; right: 12px;
+      width: auto; max-width: none;
+      max-height: 58%;
+      padding: 14px 14px 10px;
+    }
+    .panel h1 { font-size: 1.5rem; }
+    .panel-toggle { display: block; }
+    .panel.collapsed .panel-body { display: none; }
+    .controls { top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 12px); right: 12px; }
+    .leaflet-bottom.leaflet-left { bottom: auto; top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 4px); }
+  }
+</style>
+</head>
+<body>
+
+<div id="map" aria-label="Mappa di Torino con le zone dell'accordo territoriale per il canone concordato"></div>
+
+<header class="top">
+  <a class="brand" href="../../">Open City Map</a>
+  <a class="back" href="../../#progetti">← Torna ai progetti</a>
+</header>
+
+<section class="panel" id="panel" aria-labelledby="title">
+  <div class="panel-head">
+    <div>
+      <h1 id="title">L'affitto giusto</h1>
+      <p class="sub">Canone concordato a Torino · zone dell'accordo territoriale</p>
+      <p class="status" id="status">Caricamento delle zone…</p>
+    </div>
+    <button type="button" class="panel-toggle" id="panel-toggle" aria-expanded="true" aria-controls="panel-body">Nascondi</button>
+  </div>
+
+  <div class="panel-body" id="panel-body">
+    <!-- Frase d'ingresso e pulsante che porta alla spiegazione in fondo al pannello -->
+    <div class="lead">
+      <p>Stai cercando casa e non sai se l'affitto che ti propongono è corretto? Verifica se il tuo contratto rientra negli accordi territoriali.</p>
+      <a class="btn-info" href="#accordi" id="vai-accordi">Cosa sono gli accordi territoriali?</a>
+    </div>
+
+    <!-- Legenda: la riempie il JavaScript partendo dalla tabella VALORI -->
+    <div class="sec">
+      <h2>Zone e valori (€/m² al mese)</h2>
+      <ul class="legend" id="legend" aria-label="Legenda delle zone"></ul>
+      <p class="hint">Tocca una zona per evidenziarla, un isolato per vederne i valori.</p>
+    </div>
+
+    <!-- Calcolatore: superficie × valore al metro quadro -->
+    <form class="sec" id="calc" onsubmit="return false">
+      <h2>Calcola il canone</h2>
+      <label class="field">
+        <span>Zona</span>
+        <select id="c-zona"></select>
+      </label>
+      <label class="field">
+        <span>Superficie</span>
+        <span class="mq"><input type="number" id="c-mq" inputmode="decimal" min="1" max="1000" step="1" value="70" aria-label="Superficie in metri quadri"> m²</span>
+      </label>
+      <div class="field" role="radiogroup" aria-labelledby="c-sub-lbl">
+        <span id="c-sub-lbl">Sub-fascia</span>
+        <div class="seg">
+          <label><input type="radio" name="sub" value="1" checked><span>1</span></label>
+          <label><input type="radio" name="sub" value="2"><span>2</span></label>
+          <label><input type="radio" name="sub" value="3"><span>3</span></label>
+        </div>
+      </div>
+      <div class="result" id="c-out" aria-live="polite"></div>
+      <p class="hint">Valori dei contratti 3+2, usati anche per i transitori. La sub-fascia dipende dalle dotazioni dell'alloggio: <a href="#accordi" class="link-accordi">come si calcola</a>.</p>
+    </form>
+
+    <!-- In fondo al pannello: la spiegazione degli accordi territoriali -->
+    <div class="sec info" id="accordi" tabindex="-1">
+      <h2>Cosa sono gli accordi territoriali</h2>
+      <p>Gli accordi territoriali sono intese locali, firmate dalle associazioni dei proprietari e dai sindacati degli inquilini e depositate presso il Comune, che fissano i limiti minimi e massimi dell'affitto per i contratti a canone concordato (in attuazione della Legge 431/1998).</p>
+
+      <h3>Le zone di Torino</h3>
+      <p>Il territorio comunale è diviso in cinque zone, ognuna con un valore minimo e massimo al metro quadro al mese:</p>
+      <ul class="zone-list" id="zone-list"></ul>
+      <p>Dentro ogni zona, tranne il Pregio, il valore dipende dalla sub-fascia. L'accordo la assegna con un punteggio sulle dotazioni dell'alloggio: posto auto, cantina, ascensore, tipo di riscaldamento, doppi vetri, porta blindata, metro entro 400 metri e altre. Più punti, sub-fascia più alta.</p>
+
+      <h3>Quali contratti rientrano</h3>
+      <ul class="contracts">
+        <li><b>Agevolato</b> · 3, 4, 5 o 6 anni, più 2 anni di proroga</li>
+        <li><b>Transitorio</b> · da 1 a 18 mesi, per esigenze temporanee</li>
+        <li><b>Per studenti universitari</b> · da 6 mesi a 3 anni</li>
+      </ul>
+      <p class="hint">Per le durate più lunghe del 3+2 l'accordo prevede valori un po' più alti di quelli del calcolatore.</p>
+
+      <h3>Documenti ufficiali</h3>
+      <ul class="docs">
+        <li><a href="https://www.comune.torino.it/media/4178" target="_blank" rel="noopener">Stradario: le vie di ogni zona</a></li>
+        <li><a href="https://www.comune.torino.it/media/4291" target="_blank" rel="noopener">Valori dettagliati e punteggi delle sub-fasce</a></li>
+      </ul>
+      <p class="hint">Accordo del 6 dicembre 2022, aggiornato il 15 aprile 2024 e in vigore dal 1° maggio 2024.</p>
+      <a class="to-top" href="#calc" id="torna-calc">↑ Torna al calcolatore</a>
+    </div>
+
+    <p class="note">
+      Stima indicativa: le zone sono ricostruite abbinando lo stradario dell'accordo ai numeri civici del Comune;
+      per un indirizzo preciso fa fede l'accordo.
+      Isolati: <a href="http://geoportale.comune.torino.it" target="_blank" rel="noopener">Comune di Torino – Geoportale</a>.
+    </p>
+  </div>
+</section>
+
+<div class="controls">
+  <button type="button" id="zin" aria-label="Ingrandisci">+</button>
+  <button type="button" id="zout" aria-label="Riduci">−</button>
+  <button type="button" id="zreset" aria-label="Mostra tutta Torino">
+    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 6V2h4M12 2h4v4M16 12v4h-4M6 16H2v-4"/></svg>
+  </button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+/* =========================================================
+   IMPOSTAZIONI MODIFICABILI
+   ========================================================= */
+
+// Chiave CARTO per lo sfondo (la stessa del sito). Vuota ("") = sfondo Esri.
+const CARTO_KEY = "cb1_4zwp_1_053112c172532cc295cd7254";
+const STILE_CHIARO = "voyager";
+const STILE_SCURO = "dark_all";
+
+// Il GeoJSON esportato da QGIS (EPSG:4326). Deve stare nella stessa cartella di questa pagina.
+const FILE_ZONE = "zone_accordo_torino.geojson";
+
+// Il campo del GeoJSON che contiene il nome della zona ("Centro", "Pregio"…).
+// Se nel file manca, la pagina prova il campo "zona" (1, 2, 3, 4, P; anche 5 per il Pregio).
+const CAMPO_ZONA = "nome_zona";
+
+// Confine comunale (stessa linea e velo della mappa dei servizi). Vuoto ("") = niente confine.
+const FILE_CONFINE = "confine_torino.geojson";
+
+// Valori dell'accordo territoriale, in €/m² al mese.
+// Stanno QUI e non nel GeoJSON: se l'accordo cambia, aggiorni queste righe e non migliaia di isolati.
+// sub = [ [min, max] sub-fascia 1, [min, max] sub-fascia 2, [min, max] sub-fascia 3 ]; null = nessuna sub-fascia.
+// colore: scala di rossi come in QGIS, dalla Periferia (chiaro) al Pregio (scuro).
+// L'ordine delle righe è anche l'ordine di legenda e menu.
+// Riuso: per un'altra città basta riscrivere questa tabella e cambiare FILE_ZONE.
+const VALORI = {
+  "Periferia":     { zona: "3", colore: "#fcbba1", min: 2.50, max: 5.50, sub: [[3.70, 5.50], [3.10, 4.70], [2.50, 4.00]] },
+  "Semiperiferia": { zona: "2", colore: "#fc8a6a", min: 2.50, max: 5.90, sub: [[3.70, 5.90], [3.10, 5.20], [2.50, 4.50]] },
+  "Collina":       { zona: "4", colore: "#ef4b36", min: 2.50, max: 6.50, sub: [[3.70, 6.50], [3.10, 5.70], [2.50, 4.60]] },
+  "Centro":        { zona: "1", colore: "#c0151d", min: 2.50, max: 6.50, sub: [[3.70, 6.50], [3.10, 5.70], [2.50, 4.60]] },
+  "Pregio":        { zona: "P", colore: "#67000d", min: 5.00, max: 8.00, sub: null }
+};
+
+// Colore degli isolati senza zona riconosciuta, e quanto sono pieni i colori (0 = trasparente, 1 = pieno).
+const COLORE_SENZA_ZONA = "#9aa5b3";
+const OPACITA = 0.8;
+const OPACITA_SPENTA = 0.12;   // isolati delle altre zone quando ne evidenzi una dalla legenda
+
+// Superficie e zona proposte all'apertura del calcolatore.
+const MQ_INIZIALI = 70;
+const ZONA_INIZIALE = "Centro";
+
+// Bordo sottile degli isolati: dà forma anche a quelli più chiari, come i contorni in QGIS.
+const BORDO_ISOLATI = { chiaro: "rgba(103, 0, 13, 0.35)", scuro: "rgba(255, 255, 255, 0.28)" };
+
+/* =========================================================
+   DA QUI IN GIÙ: FUNZIONAMENTO DELLA PAGINA
+   ========================================================= */
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+const rootEl = document.documentElement;
+const isDark = () => rootEl.dataset.theme === "dark" || (rootEl.dataset.theme !== "light" && darkQuery.matches);
+
+// esc: rende sicuro un testo prima di inserirlo in HTML (evita che caratteri come < o & rompano la pagina).
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// Formati dei numeri all'italiana: 1.234 € e 3,70.
+const euro = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" });
+const dec2 = n => n.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const intero = n => n.toLocaleString("it-IT", { useGrouping: "always" });
+const range = (a, b) => dec2(a) + "–" + dec2(b);
+
+// Legge una variabile CSS (es. --ink): così i bordi seguono il tema chiaro o scuro.
+const cssVar = nome => getComputedStyle(rootEl).getPropertyValue(nome).trim();
+
+const NOMI_ZONE = Object.keys(VALORI);
+
+// zonaDi: dato un isolato, restituisce il nome della zona ("Centro"…) o null.
+// Accetta maiuscole/minuscole diverse e spazi in più; il risultato lo salva per non ricalcolarlo.
+function zonaDi(feature) {
+  const p = feature.properties || {};
+  if (p.__zona !== undefined) return p.__zona;
+  let trovata = null;
+  if (p[CAMPO_ZONA] != null) {
+    const nome = String(p[CAMPO_ZONA]).trim().toLowerCase();
+    trovata = NOMI_ZONE.find(k => k.toLowerCase() === nome) || null;
+  }
+  if (!trovata && p.zona != null) {
+    let cod = String(p.zona).trim().toUpperCase();
+    if (cod === "5" || cod === "5.0") cod = "P";
+    cod = cod.replace(/\.0$/, "");
+    trovata = NOMI_ZONE.find(k => VALORI[k].zona === cod) || null;
+  }
+  p.__zona = trovata;
+  return trovata;
+}
+
+/* ---------- mappa e sfondo ---------- */
+const TORINO = L.latLngBounds([45.006, 7.578], [45.140, 7.773]);
+// preferCanvas: disegna gli isolati su un'unica "tela" invece che uno per uno: con migliaia di poligoni è molto più veloce.
+const map = L.map("map", { zoomControl: false, minZoom: 10, maxZoom: 19, zoomSnap: 0.25, preferCanvas: true });
+map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
+map.attributionControl.addAttribution('Isolati: <a href="http://geoportale.comune.torino.it" target="_blank" rel="noopener">Comune di Torino</a> · Zone: accordo territoriale, elaborazione Open City Map');
+L.control.scale({ imperial: false, position: "bottomleft", maxWidth: 120 }).addTo(map);
+
+let baseLayer = null;
+let usingFallback = !CARTO_KEY;
+function setBasemap() {
+  if (baseLayer) map.removeLayer(baseLayer);
+  if (usingFallback) {
+    const name = isDark() ? "World_Dark_Gray_Base" : "World_Light_Gray_Base";
+    baseLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/" + name + "/MapServer/tile/{z}/{y}/{x}", {
+      maxZoom: 19, maxNativeZoom: 16, attribution: "Tiles © Esri"
+    });
+  } else {
+    const style = isDark() ? STILE_SCURO : STILE_CHIARO;
+    baseLayer = L.tileLayer("https://basemaps.cartocdn.com/rastertiles/" + style + "/{z}/{x}/{y}{r}.png?key=" + CARTO_KEY, {
+      maxZoom: 19,
+      attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>'
+    });
+    // se CARTO non risponde (chiave scaduta, limite superato), passa da solo allo sfondo Esri
+    let loaded = 0, errors = 0;
+    baseLayer.on("tileload", () => { loaded++; });
+    baseLayer.on("tileerror", () => {
+      errors++;
+      if (errors >= 6 && loaded === 0 && !usingFallback) { usingFallback = true; setBasemap(); }
+    });
+  }
+  baseLayer.addTo(map);
+  baseLayer.bringToBack();
+}
+setBasemap();
+
+// Inquadra un'area lasciando spazio al pannello e alla barra in alto
+const panel = document.getElementById("panel");
+function fitArea(bounds, animate) {
+  const narrow = window.innerWidth <= 640;
+  const navBottom = document.querySelector(".top").getBoundingClientRect().bottom;
+  const p = panel.getBoundingClientRect();
+  map.fitBounds(bounds, {
+    paddingTopLeft: [narrow ? 16 : Math.min(p.right + 16, window.innerWidth * 0.45), navBottom + 16],
+    paddingBottomRight: [narrow ? 16 : 64, narrow ? (window.innerHeight - p.top) + 12 : 24],
+    animate: animate && !reduceMotion
+  });
+}
+let areaDati = TORINO;
+fitArea(TORINO, false);
+
+document.getElementById("zin").onclick = () => map.zoomIn();
+document.getElementById("zout").onclick = () => map.zoomOut();
+document.getElementById("zreset").onclick = () => fitArea(areaDati, true);
+
+// sul telefono il pannello si può chiudere per vedere la mappa
+const toggle = document.getElementById("panel-toggle");
+toggle.onclick = () => {
+  const collapsed = panel.classList.toggle("collapsed");
+  toggle.setAttribute("aria-expanded", String(!collapsed));
+  toggle.textContent = collapsed ? "Calcola" : "Nascondi";
+};
+
+/* ---------- legenda ---------- */
+let filtro = null;   // zona evidenziata dalla legenda (null = tutte)
+const legendEl = document.getElementById("legend");
+const bottoniLegenda = {};
+NOMI_ZONE.forEach(nome => {
+  const v = VALORI[nome];
+  const li = document.createElement("li");
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "lg";
+  b.setAttribute("aria-pressed", "false");
+  b.innerHTML = '<span class="sw" style="--c:' + v.colore + '"></span>' +
+    esc(nome) + '<span class="val">' + range(v.min, v.max) + '</span>';
+  b.onclick = () => impostaFiltro(nome);
+  bottoniLegenda[nome] = b;
+  li.appendChild(b);
+  legendEl.appendChild(li);
+});
+
+/* ---------- isolati ---------- */
+let zoneLayer = null;
+let selezionato = null;   // isolato cliccato, con il bordo marcato
+
+// stile: decide colore e trasparenza di ogni isolato. Leaflet la chiama per ogni poligono.
+function stile(feature) {
+  const z = zonaDi(feature);
+  const acceso = !filtro || filtro === z;
+  return {
+    stroke: true,
+    weight: map.getZoom() >= 15 ? 0.8 : 0.4,
+    color: isDark() ? BORDO_ISOLATI.scuro : BORDO_ISOLATI.chiaro,
+    opacity: acceso ? 1 : 0.3,
+    fillColor: z ? VALORI[z].colore : COLORE_SENZA_ZONA,
+    fillOpacity: acceso ? OPACITA : OPACITA_SPENTA
+  };
+}
+const bordo = spessore => ({ stroke: true, weight: spessore, color: cssVar("--ink"), opacity: 1 });
+
+function impostaFiltro(nome) {
+  filtro = (filtro === nome) ? null : nome;
+  NOMI_ZONE.forEach(k => bottoniLegenda[k].setAttribute("aria-pressed", String(filtro === k)));
+  if (filtro) { selZona.value = filtro; aggiornaCalcolo(); }
+  if (!zoneLayer) return;
+  zoneLayer.eachLayer(l => { if (l !== selezionato) zoneLayer.resetStyle(l); });
+}
+
+// valoriDi: i valori di un isolato. Usa quelli scritti nel GeoJSON (il join fatto in QGIS);
+// se mancano, li prende dalla tabella VALORI in cima alla pagina.
+const numero = x => (x === null || x === undefined || x === "" || isNaN(Number(x))) ? null : Number(x);
+function valoriDi(feature) {
+  const z = zonaDi(feature);
+  if (!z) return null;
+  const p = feature.properties || {}, v = VALORI[z];
+  const min = numero(p.min_eur_mq_mese) ?? v.min;
+  const max = numero(p.max_eur_mq_mese) ?? v.max;
+  let sub = null;
+  if (numero(p.sub1_min) !== null) {
+    sub = [1, 2, 3].map(i => [numero(p["sub" + i + "_min"]), numero(p["sub" + i + "_max"])]).filter(s => s[0] !== null && s[1] !== null);
+  } else if (v.sub) {
+    sub = v.sub;
+  }
+  return { zona: z, colore: v.colore, min, max, sub: sub && sub.length ? sub : null };
+}
+
+// testo del fumetto che si apre toccando un isolato: zona, minimo, massimo e sub-fasce 1-2-3
+function testoPopup(feature) {
+  const v = valoriDi(feature);
+  if (!v) return '<p class="pp-zona">Zona non disponibile</p><p class="pp-range">Per questo isolato non è stata ricostruita la zona.</p>';
+  let righe =
+    '<tr><td>Minimo</td><td>' + dec2(v.min) + ' €</td></tr>' +
+    '<tr><td>Massimo</td><td>' + dec2(v.max) + ' €</td></tr>';
+  if (v.sub) {
+    righe += v.sub.map((s, i) =>
+      '<tr' + (i === 0 ? ' class="gap"' : '') + '><td>Sub-fascia ' + (i + 1) + '</td><td>' + range(s[0], s[1]) + ' €</td></tr>').join("");
+  } else {
+    righe += '<tr class="gap"><td>Sub-fasce</td><td>nessuna</td></tr>';
+  }
+  return '<p class="pp-zona"><span class="sw" style="--c:' + v.colore + '"></span>' + esc(v.zona) + '</p>' +
+         '<table class="pp-tab"><tbody>' + righe + '</tbody></table>' +
+         '<p class="pp-unit">Valori in € al m² al mese · accordo territoriale di Torino</p>';
+}
+
+function seleziona(layer, latlng) {
+  // prima si apre il fumetto: chiudendo quello vecchio, il vecchio isolato torna normale (vedi "popupclose")
+  L.popup({ maxWidth: 300, autoPanPaddingTopLeft: [16, 80] }).setLatLng(latlng).setContent(testoPopup(layer.feature)).openOn(map);
+  selezionato = layer;
+  layer.setStyle(bordo(3));
+  layer.bringToFront();
+  const z = zonaDi(layer.feature);
+  if (z) { selZona.value = z; aggiornaCalcolo(); }
+}
+map.on("popupclose", () => {
+  if (selezionato && zoneLayer) { zoneLayer.resetStyle(selezionato); selezionato = null; }
+});
+
+// Confine e velo stanno in un "pane" sopra gli isolati che lascia passare i tocchi (pointer-events: none).
+// Sono disegnati in SVG, così prendono i colori dalle variabili CSS (e cambiano con il tema scuro).
+const paneConfine = map.createPane("confine");
+paneConfine.style.zIndex = 450;
+paneConfine.style.pointerEvents = "none";
+if (FILE_CONFINE) {
+  fetch(FILE_CONFINE)
+    .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(f => {
+      const g = f.geometry || f;
+      const anelli = (g.type === "Polygon" ? [g.coordinates[0]] : g.coordinates.map(poly => poly[0]))
+        .map(ring => ring.map(([lon, lat]) => [lat, lon]));
+      const mondo = [[85, -180], [85, 180], [-85, 180], [-85, -180]];
+      const svg = L.svg({ pane: "confine" });
+      L.polygon([mondo, ...anelli], { pane: "confine", renderer: svg, className: "city-mask", stroke: false, fillOpacity: 1, interactive: false }).addTo(map);
+      L.polygon(anelli.map(r => [r]), { pane: "confine", renderer: svg, className: "city-line", weight: 1.5, opacity: 1, fill: false, interactive: false }).addTo(map);
+    })
+    .catch(err => console.warn("Confine non caricato:", err));
+}
+
+const statusEl = document.getElementById("status");
+fetch(FILE_ZONE)
+  .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+  .then(dati => {
+    zoneLayer = L.geoJSON(dati, {
+      style: stile,
+      onEachFeature: (feature, layer) => {
+        // al passaggio del mouse l'isolato prende un bordo sottile
+        layer.on("mouseover", () => { if (layer !== selezionato) layer.setStyle(bordo(1.5)); });
+        layer.on("mouseout",  () => { if (layer !== selezionato) zoneLayer.resetStyle(layer); });
+        layer.on("click", e => { L.DomEvent.stopPropagation(e); seleziona(layer, e.latlng); });
+      }
+    }).addTo(map);
+
+    // conta gli isolati per zona e scrive il riepilogo sotto il titolo
+    const conta = {};
+    let senza = 0;
+    zoneLayer.eachLayer(l => { const z = zonaDi(l.feature); if (z) conta[z] = (conta[z] || 0) + 1; else senza++; });
+    const tot = zoneLayer.getLayers().length;
+    statusEl.textContent = intero(tot) + " isolati" + (senza ? " · " + intero(senza) + " senza zona" : "");
+    if (senza) console.warn("Isolati senza zona riconosciuta:", senza, "— controlla il campo", CAMPO_ZONA);
+    console.table(conta);
+
+    areaDati = zoneLayer.getBounds();
+    fitArea(areaDati, false);
+  })
+  .catch(err => {
+    statusEl.classList.add("error");
+    statusEl.textContent = "Non riesco a leggere " + FILE_ZONE + ". Deve stare nella stessa cartella della pagina; in locale apri la pagina con Live Server.";
+    console.error(err);
+  });
+
+/* ---------- calcolatore ---------- */
+const selZona = document.getElementById("c-zona");
+const inMq = document.getElementById("c-mq");
+const outEl = document.getElementById("c-out");
+const radioSub = [...document.querySelectorAll('input[name="sub"]')];
+
+NOMI_ZONE.forEach(nome => {
+  const o = document.createElement("option");
+  o.value = nome;
+  o.textContent = nome;
+  selZona.appendChild(o);
+});
+inMq.value = MQ_INIZIALI;
+if (VALORI[ZONA_INIZIALE]) selZona.value = ZONA_INIZIALE;
+
+/* ---------- sezione "Cosa sono gli accordi territoriali" ---------- */
+// elenco delle zone con i valori, preso dalla stessa tabella VALORI
+const zoneListEl = document.getElementById("zone-list");
+NOMI_ZONE.forEach(nome => {
+  const v = VALORI[nome];
+  const li = document.createElement("li");
+  li.innerHTML = '<span class="sw" style="--c:' + v.colore + '"></span>' + esc(nome) +
+    '<span class="val">' + range(v.min, v.max) + ' €/m²</span>';
+  zoneListEl.appendChild(li);
+});
+
+// vaiA: fa scorrere il pannello fino a un punto (sul telefono prima riapre il pannello se è chiuso)
+function vaiA(id) {
+  if (panel.classList.contains("collapsed")) toggle.click();
+  const el = document.getElementById(id);
+  el.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+  if (el.tabIndex >= 0 || el.hasAttribute("tabindex")) el.focus({ preventScroll: true });
+}
+document.querySelectorAll('a[href="#accordi"]').forEach(a => a.addEventListener("click", e => { e.preventDefault(); vaiA("accordi"); }));
+document.getElementById("torna-calc").addEventListener("click", e => { e.preventDefault(); vaiA("calc"); });
+
+// aggiornaCalcolo: legge zona, metri quadri e sub-fascia, e scrive il risultato.
+// Formula: canone mensile = superficie × €/m² (minimo e massimo della fascia); annuo = mensile × 12.
+function aggiornaCalcolo() {
+  const v = VALORI[selZona.value];
+  const senzaSub = !v.sub;
+  radioSub.forEach(r => { r.disabled = senzaSub; });
+  const sub = Number((radioSub.find(r => r.checked) || radioSub[0]).value);
+  const [lo, hi] = senzaSub ? [v.min, v.max] : v.sub[sub - 1];
+
+  const mq = parseFloat(String(inMq.value).replace(",", "."));
+  if (!(mq > 0)) {
+    outEl.innerHTML = '<p class="lbl">Inserisci la superficie in metri quadri.</p>';
+    return;
+  }
+  const fascia = senzaSub ? "fascia unica, senza sub-fasce" : "sub-fascia " + sub;
+  outEl.innerHTML =
+    '<p class="lbl">Canone mensile · ' + esc(selZona.value) + ', ' + fascia + '</p>' +
+    '<p class="big">' + euro.format(lo * mq) + ' – ' + euro.format(hi * mq) + '</p>' +
+    '<p class="row"><span>Canone annuo</span><b>' + euro.format(lo * mq * 12) + ' – ' + euro.format(hi * mq * 12) + '</b></p>' +
+    '<p class="row"><span>Valore al m²</span><b>' + range(lo, hi) + ' €</b></p>';
+}
+selZona.addEventListener("change", aggiornaCalcolo);
+inMq.addEventListener("input", aggiornaCalcolo);
+radioSub.forEach(r => r.addEventListener("change", aggiornaCalcolo));
+aggiornaCalcolo();
+
+// cambio di tema del sistema (chiaro/scuro): cambia lo sfondo e il colore del bordo dell'isolato scelto
+function ridisegna() {
+  if (!zoneLayer) return;
+  zoneLayer.eachLayer(l => { if (l !== selezionato) zoneLayer.resetStyle(l); });
+  if (selezionato) selezionato.setStyle(bordo(3));
+}
+let bordoSpesso = map.getZoom() >= 15;
+map.on("zoomend", () => {
+  const ora = map.getZoom() >= 15;
+  if (ora !== bordoSpesso) { bordoSpesso = ora; ridisegna(); }
+});
+darkQuery.addEventListener("change", () => {
+  setBasemap();
+  ridisegna();
+});
+</script>
+</body>
+</html>

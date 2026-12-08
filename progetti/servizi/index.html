@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>I servizi in mappa · Open City Map</title>
+<meta name="description" content="Sanità, sport e locali di Torino da OpenStreetMap.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Public+Sans:wght@400;500;650&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  /* Stessi colori e caratteri delle altre pagine del sito.
+     I colori dei SERVIZI stanno nel JavaScript (LIVELLI, in fondo alla pagina). */
+  :root {
+    --sans: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
+    --nav-h: 56px;
+
+    --bg: #eef1f3;
+    --surface: #f8f9fa;
+    --ink: #142033;
+    --muted: #586375;
+    --line: rgba(20, 32, 51, 0.14);
+    --accent: #0b6b7c;
+    --map-bg: #e3e7ea;
+    --nav-bg: rgba(238, 241, 243, 0.88);
+    --panel-bg: rgba(248, 249, 250, 0.94);
+    --btn-bg: #ffffff;
+    --btn-hover: #e9edf0;
+    --focus: #1f6fd1;
+    --mask: rgba(238, 241, 243, 0.45);      /* velo che attenua tutto ciò che sta fuori Torino */
+    --city-fill: rgba(20, 32, 51, 0.03);
+    --city-line: #2c3a4d;
+    --point-line: rgba(255, 255, 255, 0.85); /* bordino attorno ai punti */
+    --shadow: 0 10px 30px rgba(20, 32, 51, 0.12);
+    color-scheme: light;
+
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #12171e;
+      --surface: #1a2029;
+      --ink: #e8ecf1;
+      --muted: #9aa5b3;
+      --line: rgba(255, 255, 255, 0.12);
+      --accent: #5fc4d6;
+      --map-bg: #161b22;
+      --nav-bg: rgba(18, 23, 30, 0.86);
+      --panel-bg: rgba(26, 32, 41, 0.93);
+      --btn-bg: #232a34;
+      --btn-hover: #2d3642;
+      --focus: #7fb4ff;
+      --mask: rgba(10, 13, 18, 0.45);
+      --city-fill: rgba(255, 255, 255, 0.02);
+      --city-line: #eef1f5;
+      --point-line: rgba(0, 0, 0, 0.5);
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #12171e;
+    --surface: #1a2029;
+    --ink: #e8ecf1;
+    --muted: #9aa5b3;
+    --line: rgba(255, 255, 255, 0.12);
+    --accent: #5fc4d6;
+    --map-bg: #161b22;
+    --nav-bg: rgba(18, 23, 30, 0.86);
+    --panel-bg: rgba(26, 32, 41, 0.93);
+    --btn-bg: #232a34;
+    --btn-hover: #2d3642;
+    --focus: #7fb4ff;
+    --mask: rgba(10, 13, 18, 0.45);
+    --city-fill: rgba(255, 255, 255, 0.02);
+    --city-line: #eef1f5;
+    --point-line: rgba(0, 0, 0, 0.5);
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    color-scheme: dark;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { height: 100%; }
+  html { background: var(--map-bg); }
+  body { margin: 0; background: var(--map-bg); color: var(--ink); font-family: var(--sans); font-size: 0.875rem; line-height: 1.45; -webkit-font-smoothing: antialiased; overflow: hidden; }
+  a { color: var(--accent); }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+
+  #map { position: fixed; inset: 0; z-index: 0; background: var(--map-bg); }
+  .leaflet-container { font-family: var(--sans); background: var(--map-bg); }
+  .leaflet-bottom { bottom: env(safe-area-inset-bottom, 0px); }
+  .leaflet-control-attribution { background: var(--panel-bg) !important; color: var(--muted); font-size: 0.6875rem; border-top-left-radius: 6px; }
+  .leaflet-control-attribution a { color: var(--muted); }
+  .leaflet-control-scale-line { background: var(--panel-bg); color: var(--ink); border-color: var(--muted); }
+  .city-line { fill: var(--city-fill); stroke: var(--city-line); stroke-width: 2; }
+  .city-mask { fill: var(--mask); stroke: none; }
+  .pt { stroke: var(--point-line); stroke-width: 0.75; }
+
+  .top { position: fixed; top: env(safe-area-inset-top, 0px); left: 0; right: 0; z-index: 9; height: var(--nav-h); display: flex; align-items: center; gap: 16px; padding: 0 clamp(16px, 4vw, 40px); background: var(--nav-bg); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+  .brand { font-family: var(--display); font-weight: 600; font-size: 1.4rem; color: var(--ink); text-decoration: none; white-space: nowrap; }
+  .back { margin-left: auto; font-size: 0.875rem; color: var(--muted); text-decoration: none; white-space: nowrap; }
+  .back:hover { color: var(--ink); }
+
+  .panel { position: fixed; z-index: 5; top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 16px); left: 16px; width: 300px; max-width: calc(100% - 32px); padding: 18px 18px 14px; background: var(--panel-bg); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+  .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+  .panel h1 { margin: 0; font-family: var(--display); font-weight: 600; font-size: 1.75rem; line-height: 1; }
+  .sub { margin: 6px 0 14px; color: var(--muted); }
+  .panel-toggle { display: none; flex: none; padding: 6px 10px; font: 500 0.8125rem/1 var(--sans); color: var(--ink); background: var(--btn-bg); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+
+  /* elenco dei livelli: ogni riga accende o spegne un tipo di servizio */
+  .layers { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .layers li { border-bottom: 1px solid var(--line); }
+  .layers label { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 10px; padding: 9px 2px; cursor: pointer; }
+  .layers input { position: absolute; opacity: 0; pointer-events: none; }
+  .swatch { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--sw); background: var(--sw); transition: background 120ms ease; }
+  .swatch.line { border-radius: 3px; background: var(--city-fill); border-color: var(--city-line); }
+  .layers input:not(:checked) + .swatch { background: transparent; }
+  .layers input:not(:checked) ~ .name, .layers input:not(:checked) ~ .count { color: var(--muted); }
+  .layers input:focus-visible + .swatch { outline: 2px solid var(--focus); outline-offset: 3px; }
+  .count { font-variant-numeric: tabular-nums; color: var(--muted); }
+  .note { margin: 12px 0 0; font-size: 0.75rem; color: var(--muted); }
+  .note a { color: inherit; }
+  .error { color: #c0392b; }
+
+  .controls { position: fixed; z-index: 5; top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 16px); right: 16px; display: flex; flex-direction: column; gap: 6px; }
+  .controls button { width: 40px; height: 40px; font: 500 1.125rem/1 var(--sans); color: var(--ink); background: var(--btn-bg); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; box-shadow: var(--shadow); }
+  .controls button:hover { background: var(--btn-hover); }
+  .controls svg { display: block; margin: auto; }
+
+  @media (max-width: 640px) {
+    .brand { font-size: 1.25rem; }
+    .panel { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 28px); left: 12px; right: 12px; width: auto; max-width: none; padding: 14px 14px 10px; }
+    .panel h1 { font-size: 1.5rem; }
+    .sub { margin-bottom: 10px; }
+    .panel-toggle { display: block; }
+    .panel.collapsed .panel-body { display: none; }
+    .panel.collapsed .sub { margin-bottom: 0; }
+    .layers label { padding: 7px 2px; }
+    .controls { top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 12px); right: 12px; }
+    .leaflet-bottom.leaflet-left { bottom: auto; top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 4px); }
+  }
+  @media (prefers-reduced-motion: reduce) { .swatch { transition: none; } }
+</style>
+</head>
+<body>
+
+<div id="map" aria-label="Mappa dei servizi urbani di Torino"></div>
+
+<header class="top">
+  <a class="brand" href="../../">Open City Map</a>
+  <a class="back" href="../../#progetti">← Torna ai progetti</a>
+</header>
+
+<section class="panel" id="panel" aria-labelledby="title">
+  <div class="panel-head">
+    <div>
+      <h1 id="title">I servizi in mappa</h1>
+      <p class="sub" id="sub">Torino · caricamento…</p>
+    </div>
+    <button type="button" class="panel-toggle" id="panel-toggle" aria-expanded="true" aria-controls="panel-body">Nascondi</button>
+  </div>
+  <div class="panel-body" id="panel-body">
+    <ul class="layers" id="layers"></ul>
+    <p class="note">Dati © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">contributori di OpenStreetMap</a>, dall’estratto Geofabrik del Nord-Ovest. Gli edifici sono ridotti al loro punto centrale.</p>
+  </div>
+</section>
+
+<div class="controls">
+  <button type="button" id="zin" aria-label="Ingrandisci">+</button>
+  <button type="button" id="zout" aria-label="Riduci">−</button>
+  <button type="button" id="zreset" aria-label="Mostra tutta la città">
+    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 6V2h4M12 2h4v4M16 12v4h-4M6 16H2v-4"/></svg>
+  </button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+/* =========================================================
+   IMPOSTAZIONI MODIFICABILI
+   ========================================================= */
+
+// Chiave CARTO per lo sfondo (la stessa del sito). Vuota ("") = sfondo Esri.
+const CARTO_KEY = "cb1_4zwp_1_053112c172532cc295cd7254";
+const STILE_CHIARO = "voyager";
+const STILE_SCURO = "dark_all";
+
+// File con il confine di Torino e i punti dei servizi. Deve stare nella stessa cartella della pagina.
+// Struttura: { "boundary": {...}, "points": { "health": [[lon, lat], ...], "sports": [...], ... } }
+const FILE_DATI = "servizi_torino.json";
+
+// Livelli del pannello, nell'ordine in cui compaiono.
+// id = nome del gruppo di punti dentro "points" nel file; visibile = acceso quando si apre la pagina.
+// Per aggiungere un servizio (es. scuole): metti i suoi punti nel file sotto "points": { "scuole": [...] }
+// e aggiungi qui una riga { id: "scuole", label: "Scuole", colore: "#…", visibile: true }.
+const LIVELLI = [
+  { id: "health", label: "Sanità",                       colore: "#d62828", visibile: true },
+  { id: "sports", label: "Palestre e impianti sportivi", colore: "#0b8bab", visibile: true },
+  { id: "pubs",   label: "Pub",                          colore: "#e8730c", visibile: true }
+];
+// Il confine comunale si può spegnere dal pannello come gli altri livelli.
+const MOSTRA_CONFINE = true;
+
+/* =========================================================
+   DA QUI IN GIÙ: FUNZIONAMENTO DELLA PAGINA
+   ========================================================= */
+const nf = n => n.toLocaleString("it-IT");
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+const rootEl = document.documentElement;
+const isDark = () => rootEl.dataset.theme === "dark" || (rootEl.dataset.theme !== "light" && darkQuery.matches);
+
+/* ---------- mappa e sfondo ---------- */
+const TORINO = L.latLngBounds([45.006, 7.578], [45.140, 7.773]);
+const map = L.map("map", { zoomControl: false, minZoom: 9, maxZoom: 19, zoomSnap: 0.25 });
+map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
+L.control.scale({ imperial: false, position: "bottomleft", maxWidth: 120 }).addTo(map);
+
+let baseLayer = null;
+let usingFallback = !CARTO_KEY;
+function setBasemap() {
+  if (baseLayer) map.removeLayer(baseLayer);
+  if (usingFallback) {
+    const name = isDark() ? "World_Dark_Gray_Base" : "World_Light_Gray_Base";
+    baseLayer = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/" + name + "/MapServer/tile/{z}/{y}/{x}", {
+      maxZoom: 19, maxNativeZoom: 16, attribution: "Tiles © Esri"
+    });
+  } else {
+    const style = isDark() ? STILE_SCURO : STILE_CHIARO;
+    baseLayer = L.tileLayer("https://basemaps.cartocdn.com/rastertiles/" + style + "/{z}/{x}/{y}{r}.png?key=" + CARTO_KEY, {
+      maxZoom: 19,
+      attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>'
+    });
+    let loaded = 0, errors = 0;
+    baseLayer.on("tileload", () => { loaded++; });
+    baseLayer.on("tileerror", () => {
+      errors++;
+      if (errors >= 6 && loaded === 0 && !usingFallback) { usingFallback = true; setBasemap(); }
+    });
+  }
+  baseLayer.addTo(map);
+  baseLayer.bringToBack();
+}
+setBasemap();
+darkQuery.addEventListener("change", setBasemap);
+
+// Inquadra un'area lasciando spazio al pannello e alla barra in alto
+const panel = document.getElementById("panel");
+function fitArea(bounds, animate) {
+  const narrow = window.innerWidth <= 640;
+  const navBottom = document.querySelector(".top").getBoundingClientRect().bottom;
+  const p = panel.getBoundingClientRect();
+  map.fitBounds(bounds, {
+    paddingTopLeft: [narrow ? 16 : Math.min(p.right + 24, window.innerWidth * 0.45), navBottom + (narrow ? 40 : 24)],
+    paddingBottomRight: [narrow ? 16 : 72, narrow ? (window.innerHeight - p.top) + 16 : 32],
+    animate: animate && !reduceMotion
+  });
+}
+let areaCitta = TORINO;
+fitArea(TORINO, false);
+
+document.getElementById("zin").onclick = () => map.zoomIn();
+document.getElementById("zout").onclick = () => map.zoomOut();
+document.getElementById("zreset").onclick = () => fitArea(areaCitta, true);
+
+const toggle = document.getElementById("panel-toggle");
+toggle.onclick = () => {
+  const collapsed = panel.classList.toggle("collapsed");
+  toggle.setAttribute("aria-expanded", String(!collapsed));
+  toggle.textContent = collapsed ? "Livelli" : "Nascondi";
+};
+
+/* ---------- dati ---------- */
+const allMarkers = [];
+function sizePoints() {
+  // i punti crescono un po' quando si ingrandisce la mappa
+  const r = Math.max(2, Math.min(7, 3 * Math.pow(2, (map.getZoom() - 12) * 0.35)));
+  allMarkers.forEach(m => m.setRadius(r));
+}
+map.on("zoomend", sizePoints);
+
+// aggiungiRiga: crea una riga del pannello con la sua casella; accendi/spegni = cosa fare quando cambia.
+const list = document.getElementById("layers");
+function aggiungiRiga({ label, colore, conteggio, visibile, linea }, accendi, spegni) {
+  const li = document.createElement("li");
+  const lab = document.createElement("label");
+  const input = document.createElement("input");
+  input.type = "checkbox";
+  input.checked = visibile;
+  const sw = document.createElement("span");
+  sw.className = "swatch" + (linea ? " line" : "");
+  if (colore) sw.style.setProperty("--sw", colore);
+  const name = document.createElement("span");
+  name.className = "name";
+  name.textContent = label;
+  const count = document.createElement("span");
+  count.className = "count";
+  count.textContent = conteggio == null ? "" : nf(conteggio);
+  lab.append(input, sw, name, count);
+  li.appendChild(lab);
+  list.appendChild(li);
+  if (visibile) accendi();
+  input.addEventListener("change", () => { input.checked ? accendi() : spegni(); });
+}
+
+fetch(FILE_DATI)
+  .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+  .then(DATA => {
+    // confine di Torino e maschera che attenua tutto ciò che sta fuori
+    const toLatLng = ring => ring.map(([lon, lat]) => [lat, lon]);
+    const outerRings = DATA.boundary.type === "Polygon"
+      ? [DATA.boundary.coordinates[0]]
+      : DATA.boundary.coordinates.map(poly => poly[0]);
+    const cityRings = outerRings.map(toLatLng);
+    const world = [[85, -180], [85, 180], [-85, 180], [-85, -180]];
+    const cityGroup = L.layerGroup([
+      L.polygon([world, ...cityRings], { className: "city-mask", stroke: false, fillOpacity: 1, interactive: false }),
+      L.polygon(cityRings.map(r => [r]), { className: "city-line", weight: 2, opacity: 1, fillOpacity: 1, interactive: false })
+    ]);
+    areaCitta = L.latLngBounds(cityRings.flat());
+
+    if (MOSTRA_CONFINE) {
+      aggiungiRiga({ label: "Confine comunale", linea: true, visibile: true },
+        () => { cityGroup.addTo(map); }, () => { map.removeLayer(cityGroup); });
+    }
+
+    // un gruppo di punti per ogni livello
+    let totale = 0;
+    LIVELLI.forEach(liv => {
+      const punti = (DATA.points && DATA.points[liv.id]) || [];
+      totale += punti.length;
+      const group = L.layerGroup();
+      punti.forEach(([lon, lat]) => {
+        const m = L.circleMarker([lat, lon], {
+          className: "pt", radius: 3, fillColor: liv.colore, opacity: 1, fillOpacity: 1, interactive: false
+        });
+        group.addLayer(m);
+        allMarkers.push(m);
+      });
+      aggiungiRiga({ label: liv.label, colore: liv.colore, conteggio: punti.length, visibile: liv.visibile },
+        () => { group.addTo(map); }, () => { map.removeLayer(group); });
+    });
+
+    document.getElementById("sub").textContent = "Torino · " + nf(totale) + " luoghi da OpenStreetMap";
+    sizePoints();
+    fitArea(areaCitta, false);
+  })
+  .catch(err => {
+    const sub = document.getElementById("sub");
+    sub.classList.add("error");
+    sub.textContent = "Non riesco a leggere " + FILE_DATI + ": deve stare nella stessa cartella della pagina (in locale usa Live Server).";
+    console.error(err);
+  });
+</script>
+</body>
+</html>

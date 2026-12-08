@@ -377,6 +377,21 @@
     .controls { top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 12px); right: 12px; }
     .leaflet-bottom.leaflet-left { bottom: auto; top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 4px); }
   }
+  /* ---------- POSIZIONE: pallino blu, cerchio di precisione e avvisi ---------- */
+  .me-dot { fill: #1a73e8; fill-opacity: 1; stroke: #ffffff; stroke-width: 3; }
+  .me-acc { fill: #1a73e8; fill-opacity: 0.12; stroke: #1a73e8; stroke-opacity: 0.35; stroke-width: 1; }
+  .controls button[aria-pressed="true"] { color: #1a73e8; border-color: #1a73e8; }
+  .toast {
+    position: fixed; z-index: 8; left: 50%; transform: translateX(-50%);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
+    width: max-content; max-width: min(92vw, 420px); margin: 0; padding: 10px 14px;
+    font-size: 0.8125rem; color: var(--ink); background: var(--panel-bg);
+    border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow);
+  }
+  .toast[hidden] { display: none; }
+  @media (max-width: 640px) {
+    .toast { bottom: auto; top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 12px); left: 12px; right: 64px; width: auto; transform: none; max-width: none; }
+  }
 </style>
 </head>
 <body>
@@ -385,7 +400,7 @@
 
 <header class="top">
   <a class="brand" href="../../">Open City Map</a>
-  <a class="back" href="../../">← Torna al sito</a>
+  <a class="back" href="../../#progetti">← Torna ai progetti</a>
 </header>
 
 <section class="panel" id="panel" aria-labelledby="title">
@@ -420,7 +435,13 @@
   <button type="button" id="zreset" aria-label="Mostra tutta Torino">
     <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 6V2h4M12 2h4v4M16 12v4h-4M6 16H2v-4"/></svg>
   </button>
+  <!-- POSIZIONE: pulsante che mostra dove sei sulla mappa -->
+  <button type="button" id="locate" aria-label="Mostra la mia posizione" aria-pressed="false" title="La mia posizione">
+    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="10" cy="10" r="5.5"/><circle cx="10" cy="10" r="1.6" fill="currentColor" stroke="none"/><path d="M10 1.5v3M10 15.5v3M1.5 10h3M15.5 10h3"/></svg>
+  </button>
 </div>
+<!-- POSIZIONE: avvisi brevi (permesso negato, ricerca in corso…) -->
+<p class="toast" id="toast" role="status" aria-live="polite" hidden></p>
 
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <!-- Plugin che sposta le linee di qualche pixel di lato: serve ad affiancare andata e ritorno -->
@@ -544,6 +565,67 @@ updateLabels();
 document.getElementById("zin").onclick = () => map.zoomIn();
 document.getElementById("zout").onclick = () => map.zoomOut();
 document.getElementById("zreset").onclick = () => fitArea(TORINO, true);
+
+/* ---------- POSIZIONE: geolocalizzazione ----------
+   Al primo tocco il browser chiede il permesso. Se lo dai, compare un pallino blu che ti segue
+   mentre ti muovi, con un cerchio chiaro che indica la precisione (più è grande, meno è precisa).
+   Secondo tocco: se sei fuori dall'inquadratura ti ricentra, altrimenti spegne la posizione.
+   Funziona solo su https (GitHub Pages) o in locale con Live Server.
+   Riuso: copia questo blocco, il pulsante "locate", il paragrafo "toast" e gli stili POSIZIONE
+   in qualsiasi altra pagina con una mappa Leaflet. */
+map.createPane("posizione").style.zIndex = 450;   // sopra fermate e percorsi, sotto i mezzi (600)
+const locBtn = document.getElementById("locate");
+const toastEl = document.getElementById("toast");
+let watchId = null, meDot = null, meAcc = null, primaVolta = true, toastTimer = null;
+
+function avviso(testo, secondi = 5) {
+  toastEl.textContent = testo;
+  toastEl.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toastEl.hidden = true; }, secondi * 1000);
+}
+function fermaPosizione() {
+  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+  watchId = null;
+  if (meDot) { map.removeLayer(meDot); map.removeLayer(meAcc); meDot = meAcc = null; }
+  locBtn.setAttribute("aria-pressed", "false");
+}
+locBtn.onclick = () => {
+  if (watchId !== null) {
+    if (meDot && !map.getBounds().contains(meDot.getLatLng())) {
+      map.setView(meDot.getLatLng(), Math.max(map.getZoom(), 16), { animate: !reduceMotion });
+    } else {
+      fermaPosizione();
+    }
+    return;
+  }
+  if (!("geolocation" in navigator)) { avviso("Questo browser non permette di trovare la posizione."); return; }
+  locBtn.setAttribute("aria-pressed", "true");
+  primaVolta = true;
+  avviso("Cerco la tua posizione…", 20);
+  watchId = navigator.geolocation.watchPosition(pos => {
+    const ll = [pos.coords.latitude, pos.coords.longitude];
+    const precisione = pos.coords.accuracy;   // in metri
+    if (!meDot) {
+      meAcc = L.circle(ll, { radius: precisione, pane: "posizione", className: "me-acc", interactive: false }).addTo(map);
+      meDot = L.circleMarker(ll, { radius: 7, pane: "posizione", className: "me-dot", interactive: false }).addTo(map);
+    } else {
+      meDot.setLatLng(ll);
+      meAcc.setLatLng(ll).setRadius(precisione);
+    }
+    if (primaVolta) {
+      primaVolta = false;
+      toastEl.hidden = true;
+      if (!TORINO.pad(0.5).contains(ll)) avviso("Sei fuori Torino: la mappa mostra comunque dove sei.");
+      map.setView(ll, Math.max(map.getZoom(), 16), { animate: !reduceMotion });
+    }
+  }, err => {
+    fermaPosizione();
+    avviso(err.code === 1 ? "Permesso negato: abilita la posizione per questo sito nelle impostazioni del browser."
+         : err.code === 3 ? "La posizione non arriva: riprova tra qualche secondo."
+         : "Posizione non disponibile in questo momento.", 7);
+  }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+};
 
 const toggle = document.getElementById("panel-toggle");
 toggle.addEventListener("click", () => {
