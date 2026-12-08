@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Elenco delle pagine del sito per Google. Quando aggiungi un progetto, copia un blocco <url> e cambia l'indirizzo. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://matteo-beltramo.github.io/OpenCityMap/</loc>
+    <lastmod>2026-12-09</lastmod>
+  </url>
+  <url>
+    <loc>https://matteo-beltramo.github.io/OpenCityMap/progetti/gtt-live/</loc>
+    <lastmod>2026-12-09</lastmod>
+  </url>
+  <url>
+    <loc>https://matteo-beltramo.github.io/OpenCityMap/progetti/servizi/</loc>
+    <lastmod>2026-12-09</lastmod>
+  </url>
+  <url>
+    <loc>https://matteo-beltramo.github.io/OpenCityMap/progetti/affordable-housing/</loc>
+    <lastmod>2026-12-09</lastmod>
+  </url>
+</urlset>
