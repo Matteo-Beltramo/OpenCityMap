@@ -215,6 +215,23 @@
   .seg input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: -2px; }
   .seg input:disabled + span { opacity: 0.4; cursor: not-allowed; }
 
+  /* riquadro "Altre maggiorazioni e superficie" */
+  .more { margin: 2px 0 0; border: 1px solid var(--line); border-radius: 10px; background: var(--btn-bg); }
+  .more summary { padding: 9px 12px; font-weight: 500; cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; }
+  .more summary::-webkit-details-marker { display: none; }
+  .more summary::after { content: "+"; font-weight: 650; color: var(--muted); }
+  .more[open] summary::after { content: "−"; }
+  .more[open] { padding-bottom: 6px; }
+  .more .field { padding: 0 12px; }
+  .more .field > span:first-child { font-weight: 400; font-size: 0.8125rem; }
+  .more .field select { width: 150px; }
+  .more .mq input { width: 80px; }
+  .checks { list-style: none; margin: 4px 0 0; padding: 0 12px; }
+  .checks label { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 8px; padding: 5px 0; font-size: 0.8125rem; cursor: pointer; border-top: 1px solid var(--line); }
+  .checks input { margin: 0; accent-color: var(--accent); }
+  .checks b { font-weight: 650; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .checks label.off { opacity: 0.45; cursor: not-allowed; }
+  .result .note-in { margin: 8px 0 0; font-size: 0.75rem; color: var(--muted); }
   .result { margin: 12px 0 0; padding: 12px; background: var(--btn-bg); border: 1px solid var(--line); border-radius: 10px; font-variant-numeric: tabular-nums; }
   .result .lbl { margin: 0; color: var(--muted); font-size: 0.75rem; }
   .result .big { margin: 0 0 8px; font-family: var(--display); font-weight: 600; font-size: 1.75rem; line-height: 1.1; }
@@ -307,7 +324,7 @@
       <p class="hint">Tocca una zona per evidenziarla, un isolato per vederne i valori.</p>
     </div>
 
-    <!-- Calcolatore: superficie × valore al metro quadro -->
+    <!-- Calcolatore: superficie convenzionale × valore al m², più le maggiorazioni dell'accordo -->
     <form class="sec" id="calc" onsubmit="return false">
       <h2>Calcola il canone</h2>
       <label class="field">
@@ -315,8 +332,15 @@
         <select id="c-zona"></select>
       </label>
       <label class="field">
+        <span>Contratto</span>
+        <select id="c-tipo">
+          <option value="agevolato">Agevolato 3+2</option>
+          <option value="transitorio">Transitorio</option>
+        </select>
+      </label>
+      <label class="field">
         <span>Superficie</span>
-        <span class="mq"><input type="number" id="c-mq" inputmode="decimal" min="1" max="1000" step="1" value="70" aria-label="Superficie in metri quadri"> m²</span>
+        <span class="mq"><input type="number" id="c-mq" inputmode="decimal" min="1" max="1000" step="1" value="70" aria-label="Superficie dell'alloggio in metri quadri"> m²</span>
       </label>
       <div class="field" role="radiogroup" aria-labelledby="c-sub-lbl">
         <span id="c-sub-lbl">Sub-fascia</span>
@@ -326,6 +350,49 @@
           <label><input type="radio" name="sub" value="3"><span>3</span></label>
         </div>
       </div>
+      <label class="field">
+        <span>Arredo</span>
+        <select id="c-arredo">
+          <option value="no">Non arredato</option>
+          <option value="cucina">Solo cucina completa</option>
+          <option value="completo">Arredato</option>
+        </select>
+      </label>
+
+      <!-- Le voci meno frequenti stanno in un riquadro che si apre a richiesta -->
+      <details class="more" id="c-more">
+        <summary>Altre maggiorazioni e superficie</summary>
+        <label class="field">
+          <span>Mansarda: parte sotto 1,60 m</span>
+          <span class="mq"><input type="number" id="c-basso" inputmode="decimal" min="0" step="1" value="0" aria-label="Metri quadri di mansarda sotto 1,60 metri di altezza"> m²</span>
+        </label>
+        <label class="field">
+          <span>Balconi, cantina, soffitta</span>
+          <span class="mq"><input type="number" id="c-acc" inputmode="decimal" min="0" step="1" value="0" aria-label="Metri quadri di balconi, cantina e soffitta"> m²</span>
+        </label>
+        <label class="field">
+          <span>Box auto</span>
+          <span class="mq"><input type="number" id="c-box" inputmode="decimal" min="0" step="1" value="0" aria-label="Metri quadri del box auto"> m²</span>
+        </label>
+        <label class="field">
+          <span>Classe energetica</span>
+          <select id="c-ape">
+            <option value="0">D, E o non nota</option>
+            <option value="6">A1–A4 (+6%)</option>
+            <option value="5">A, B, C (+5%)</option>
+            <option value="-5">F, G, NC (−5%)</option>
+          </select>
+        </label>
+        <ul class="checks" id="c-checks">
+          <li><label><input type="checkbox" id="c-nuovo" data-pct="20"><span>Edificio di meno di 8 anni</span><b>+20%</b></label></li>
+          <li><label><input type="checkbox" data-pct="10"><span>Ristrutturato negli ultimi 10 anni</span><b>+10%</b></label></li>
+          <li><label><input type="checkbox" data-pct="10"><span>Almeno 9 dotazioni per 8 punti</span><b>+10%</b></label></li>
+          <li><label><input type="checkbox" data-pct="5"><span>Mobili nuovi (≥ 5.000 € in 5 anni)</span><b>+5%</b></label></li>
+          <li><label><input type="checkbox" data-pct="2.5"><span>Senza deposito cauzionale</span><b>+2,5%</b></label></li>
+          <li><label><input type="checkbox" data-pct="2.5"><span>Recesso con 3 mesi di preavviso</span><b>+2,5%</b></label></li>
+        </ul>
+      </details>
+
       <div class="result" id="c-out" aria-live="polite"></div>
       <p class="hint">Valori dei contratti 3+2, usati anche per i transitori. La sub-fascia dipende dalle dotazioni dell'alloggio: <a href="#accordi" class="link-accordi">come si calcola</a>.</p>
     </form>
@@ -340,6 +407,24 @@
       <ul class="zone-list" id="zone-list"></ul>
       <p>Dentro ogni zona, tranne il Pregio, il valore dipende dalla sub-fascia. L'accordo la assegna con un punteggio sulle dotazioni dell'alloggio: posto auto, cantina, ascensore, tipo di riscaldamento, doppi vetri, porta blindata, metro entro 400 metri e altre. Più punti, sub-fascia più alta.</p>
 
+      <h3>Le maggiorazioni</h3>
+      <p>Fuori dalla zona Pregio il canone può salire (o scendere) per alcune caratteristiche dell'alloggio e del contratto:</p>
+      <ul class="contracts">
+        <li><b>Piccoli alloggi</b> · la superficie conta il 30% in più fino a 41 m², il 25% fino a 51 m², il 20% fino a 67 m²</li>
+        <li><b>Arredo</b> · +10% se arredato, +5% con la sola cucina completa di frigo e lavatrice; nei transitori +15% se sono arredate almeno cucina e camera</li>
+        <li><b>Edificio di meno di 8 anni</b> · fino a +20%</li>
+        <li><b>Ristrutturazione negli ultimi 10 anni</b> · fino a +10%, se documentata e superiore a due anni di canone</li>
+        <li><b>Classe energetica</b> · A1–A4 +6%, A–C +5%, F–G −5% (non insieme all'edificio nuovo)</li>
+        <li><b>Almeno 9 dotazioni per 8 punti</b> · +10%</li>
+        <li><b>Mobili nuovi</b> · +5% se acquistati negli ultimi 5 anni per almeno 5.000 €</li>
+        <li><b>Senza deposito cauzionale</b> · +2,5%</li>
+        <li><b>Recesso dell'inquilino con 3 mesi di preavviso</b> · +2,5%</li>
+      </ul>
+      <p class="hint">Le percentuali si sommano e si applicano al canone base. Nei transitori arredati la cucina non conta più tra le dotazioni del punteggio.</p>
+
+      <h3>La superficie</h3>
+      <p>Si misura al netto dei muri: l'abitazione conta al 100%, il box all'80%, cantine, soffitte, balconi e terrazze al 25%. Nelle mansarde conta al 100% solo la parte alta almeno 1,60 m; quella più bassa conta al 25%.</p>
+
       <h3>Quali contratti rientrano</h3>
       <ul class="contracts">
         <li><b>Agevolato</b> · 3, 4, 5 o 6 anni, più 2 anni di proroga</li>
@@ -350,6 +435,7 @@
 
       <h3>Documenti ufficiali</h3>
       <ul class="docs">
+        <li><a href="https://www.comune.torino.it/media/4177" target="_blank" rel="noopener">Testo dell'accordo, con le maggiorazioni</a></li>
         <li><a href="https://www.comune.torino.it/media/4178" target="_blank" rel="noopener">Stradario: le vie di ogni zona</a></li>
         <li><a href="https://www.comune.torino.it/media/4291" target="_blank" rel="noopener">Valori dettagliati e punteggi delle sub-fasce</a></li>
       </ul>
@@ -708,30 +794,91 @@ function vaiA(id) {
 document.querySelectorAll('a[href="#accordi"]').forEach(a => a.addEventListener("click", e => { e.preventDefault(); vaiA("accordi"); }));
 document.getElementById("torna-calc").addEventListener("click", e => { e.preventDefault(); vaiA("calc"); });
 
-// aggiornaCalcolo: legge zona, metri quadri e sub-fascia, e scrive il risultato.
-// Formula: canone mensile = superficie × €/m² (minimo e massimo della fascia); annuo = mensile × 12.
+/* ---------- maggiorazioni dell'accordo (Capitolo IX) ----------
+   Piccoli alloggi: la superficie convenzionale cresce del 30% fino a 41 m², del 25% fino a 51, del 20% fino a 67;
+   tra 67 e 80 m² non può essere inferiore a 80,4 m². Le altre voci sono percentuali che si sommano
+   e si applicano al canone base. In zona Pregio non si applica nessuna di queste voci.
+   Riuso: se l'accordo cambia, aggiorna i numeri qui e le percentuali (data-pct) nel form. */
+const SUPERFICIE_PICCOLI = [ { fino: 41, coeff: 1.30 }, { fino: 51, coeff: 1.25 }, { fino: 67, coeff: 1.20 } ];
+const SUPERFICIE_MINIMA_67_80 = 80.4;
+const PESI_SUPERFICIE = { bassa: 0.25, accessori: 0.25, box: 0.80 };   // mansarda sotto 1,60 m, balconi/cantine/soffitte, box
+const ARREDO_PCT = {
+  agevolato:   { no: 0, cucina: 5, completo: 10 },
+  transitorio: { no: 0, cucina: 5, completo: 15 }
+};
+
+const selTipo = document.getElementById("c-tipo");
+const selArredo = document.getElementById("c-arredo");
+const selApe = document.getElementById("c-ape");
+const inBasso = document.getElementById("c-basso");
+const inAcc = document.getElementById("c-acc");
+const inBox = document.getElementById("c-box");
+const chkNuovo = document.getElementById("c-nuovo");
+const checks = [...document.querySelectorAll("#c-checks input")];
+const num = el => { const n = parseFloat(String(el.value).replace(",", ".")); return isFinite(n) && n > 0 ? n : 0; };
+const pct = n => (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toLocaleString("it-IT") + "%";
+
+// superficieConvenzionale: dai metri quadri reali a quelli che contano per l'accordo
+function superficieConvenzionale(pregio) {
+  const tot = num(inMq);
+  const bassa = Math.min(num(inBasso), tot);
+  let s = (tot - bassa) + bassa * PESI_SUPERFICIE.bassa + num(inAcc) * PESI_SUPERFICIE.accessori + num(inBox) * PESI_SUPERFICIE.box;
+  let nota = "";
+  if (!pregio) {
+    const fascia = SUPERFICIE_PICCOLI.find(f => s <= f.fino);
+    if (fascia) { s = s * fascia.coeff; nota = pct(Math.round((fascia.coeff - 1) * 100)) + " piccolo alloggio"; }
+    else if (s <= 80) { s = Math.max(s, SUPERFICIE_MINIMA_67_80); nota = "minimo 80,4 m²"; }
+  }
+  return { mq: s, nota };
+}
+
+// aggiornaCalcolo: legge tutti i campi e scrive il risultato.
+// Formula: minimo = m² convenzionali × €/m² minimo; massimo = m² convenzionali × €/m² massimo × (1 + maggiorazioni).
 function aggiornaCalcolo() {
   const v = VALORI[selZona.value];
-  const senzaSub = !v.sub;
-  radioSub.forEach(r => { r.disabled = senzaSub; });
+  const pregio = !v.sub;
+  radioSub.forEach(r => { r.disabled = pregio; });
   const sub = Number((radioSub.find(r => r.checked) || radioSub[0]).value);
-  const [lo, hi] = senzaSub ? [v.min, v.max] : v.sub[sub - 1];
+  const [lo, hi] = pregio ? [v.min, v.max] : v.sub[sub - 1];
 
-  const mq = parseFloat(String(inMq.value).replace(",", "."));
-  if (!(mq > 0)) {
+  // in zona Pregio le maggiorazioni non valgono: i campi si spengono
+  [selArredo, selApe, ...checks].forEach(el => { el.disabled = pregio; });
+  selApe.disabled = pregio || chkNuovo.checked;   // classe energetica e edificio nuovo non si sommano
+  checks.forEach(c => c.closest("label").classList.toggle("off", pregio));
+
+  if (!(num(inMq) > 0)) {
     outEl.innerHTML = '<p class="lbl">Inserisci la superficie in metri quadri.</p>';
     return;
   }
-  const fascia = senzaSub ? "fascia unica, senza sub-fasce" : "sub-fascia " + sub;
+  const sup = superficieConvenzionale(pregio);
+
+  // somma delle percentuali scelte
+  let somma = 0;
+  const voci = [];
+  if (!pregio) {
+    const ar = ARREDO_PCT[selTipo.value][selArredo.value];
+    if (ar) { somma += ar; voci.push("arredo " + pct(ar)); }
+    const ape = chkNuovo.checked ? 0 : Number(selApe.value);
+    if (ape) { somma += ape; voci.push("classe energetica " + pct(ape)); }
+    checks.forEach(c => { if (c.checked) { const n = Number(c.dataset.pct); somma += n; voci.push(c.nextElementSibling.textContent.toLowerCase() + " " + pct(n)); } });
+  }
+  const minimo = sup.mq * lo;
+  const massimo = sup.mq * hi * (1 + somma / 100);
+
+  const fascia = pregio ? "fascia unica" : "sub-fascia " + sub;
+  const tipo = selTipo.value === "transitorio" ? "transitorio" : "agevolato 3+2";
   outEl.innerHTML =
-    '<p class="lbl">Canone mensile · ' + esc(selZona.value) + ', ' + fascia + '</p>' +
-    '<p class="big">' + euro.format(lo * mq) + ' – ' + euro.format(hi * mq) + '</p>' +
-    '<p class="row"><span>Canone annuo</span><b>' + euro.format(lo * mq * 12) + ' – ' + euro.format(hi * mq * 12) + '</b></p>' +
-    '<p class="row"><span>Valore al m²</span><b>' + range(lo, hi) + ' €</b></p>';
+    '<p class="lbl">Canone mensile · ' + esc(selZona.value) + ', ' + fascia + ', ' + tipo + '</p>' +
+    '<p class="big">' + euro.format(minimo) + ' – ' + euro.format(massimo) + '</p>' +
+    '<p class="row"><span>Canone annuo</span><b>' + euro.format(minimo * 12) + ' – ' + euro.format(massimo * 12) + '</b></p>' +
+    '<p class="row"><span>Superficie convenzionale</span><b>' + sup.mq.toLocaleString("it-IT", { maximumFractionDigits: 1 }) + ' m²' + (sup.nota ? ' (' + sup.nota + ')' : '') + '</b></p>' +
+    '<p class="row"><span>Valore al m²</span><b>' + range(lo, hi) + ' €</b></p>' +
+    '<p class="row"><span>Maggiorazioni sul massimo</span><b>' + (pregio ? "non previste" : (somma ? pct(somma) : "nessuna")) + '</b></p>' +
+    (voci.length ? '<p class="note-in">' + esc(voci.join(" · ")) + '</p>' : '') +
+    (pregio ? '<p class="note-in">In zona Pregio l\'accordo non prevede maggiorazioni né sub-fasce.</p>' : '');
 }
-selZona.addEventListener("change", aggiornaCalcolo);
-inMq.addEventListener("input", aggiornaCalcolo);
-radioSub.forEach(r => r.addEventListener("change", aggiornaCalcolo));
+[selZona, selTipo, selArredo, selApe, ...checks, ...radioSub].forEach(el => el.addEventListener("change", aggiornaCalcolo));
+[inMq, inBasso, inAcc, inBox].forEach(el => el.addEventListener("input", aggiornaCalcolo));
 aggiornaCalcolo();
 
 // cambio di tema del sistema (chiaro/scuro): cambia lo sfondo e il colore del bordo dell'isolato scelto
