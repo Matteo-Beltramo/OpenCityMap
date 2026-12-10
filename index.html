@@ -3,9 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Open City Map</title>
+<title>Open City Map · Mappe e analisi urbane di Torino</title>
 <meta name="google-site-verification" content="ozWm8KRYeMFHJUnzq0qKSgaw3jSQMJxhMIt4P3Zx6BM" />
-<meta name="description" content="Mappe e analisi spaziali su casa e servizi urbani, realizzate con open data.">
+
+<meta name="description" content="Mappe e analisi spaziali su casa e servizi urbani di Torino, realizzate con open data: GTT in tempo reale, servizi in mappa e canone concordato.">
+<!-- Anteprima del link quando lo condividi su LinkedIn, WhatsApp, ecc. -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Open City Map · Mappe e analisi urbane di Torino">
+<meta property="og:description" content="Mappe e analisi spaziali su casa e servizi urbani, realizzate con open data.">
+<meta property="og:url" content="https://matteo-beltramo.github.io/OpenCityMap/">
+<link rel="canonical" href="https://matteo-beltramo.github.io/OpenCityMap/">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Public+Sans:wght@400;500;650&display=swap">
@@ -271,15 +278,35 @@
     <section class="sec" id="citta" aria-labelledby="h-cities">
       <h2 id="h-cities">Le città</h2>
       <p class="intro">Per ora Torino. Il metodo è pensato per essere replicato nelle altre città.</p>
-      <ul class="cities" id="cities"></ul>
+      <!-- Per aggiungere una città copia la riga <li>...</li> e cambia nome e link -->
+      <ul class="cities">
+        <li><span class="cname">Torino</span><span class="cstatus"><a href="#progetti">Mappe e progetti ↓</a></span></li>
+      </ul>
     </section>
 
     <hr class="rule">
 
     <section class="sec" id="progetti" aria-labelledby="h-projects">
       <h2 id="h-projects">Progetti</h2>
-      <p class="intro">Mappe da esplorare, ognuna nella sua pagina.</p>
-      <ul class="projects" id="projects"></ul>
+      <p class="intro">Mappe da esplorare, ognuna nella sua pagina: i mezzi GTT in tempo reale, i servizi urbani da OpenStreetMap e il canone concordato secondo l'accordo territoriale di Torino.</p>
+      <!-- Per aggiungere un progetto copia un blocco <li>...</li> e cambia titolo, testo e i due link (stessa cartella) -->
+      <ul class="projects">
+        <li>
+          <h3><a href="progetti/gtt-live/">GTT in tempo reale</a></h3>
+          <p>Dove sono adesso bus e tram di Torino, con le posizioni aggiornate ogni 15 secondi.</p>
+          <a class="open" href="progetti/gtt-live/" aria-label="Apri GTT in tempo reale">Apri</a>
+        </li>
+        <li>
+          <h3><a href="progetti/servizi/">I servizi in mappa</a></h3>
+          <p>Sanità, sport e locali di Torino da OpenStreetMap: una mappa dei servizi urbani che continuerà a crescere.</p>
+          <a class="open" href="progetti/servizi/" aria-label="Apri I servizi in mappa">Apri</a>
+        </li>
+        <li>
+          <h3><a href="progetti/affordable-housing/">L'affitto giusto</a></h3>
+          <p>Il canone concordato isolato per isolato: le zone dell'accordo territoriale e un calcolatore dell'affitto.</p>
+          <a class="open" href="progetti/affordable-housing/" aria-label="Apri L'affitto giusto">Apri</a>
+        </li>
+      </ul>
     </section>
   </div>
 </main>
@@ -352,25 +379,7 @@
    IMPOSTAZIONI MODIFICABILI
    ========================================================= */
 
-// Città. Quando ne aggiungi una, scrivi in url dove porta il suo link.
-const CITIES = [
-  { name: "Torino", label: "Mappe e progetti", url: "#progetti" }
-];
-
-// Progetti mostrati nella home, nell'ordine in cui compaiono.
-// Per aggiungerne uno copia un blocco { ... } (con la virgola tra un blocco e l'altro)
-// e scrivi in url il nome della sua cartella dentro progetti/.
-const PROJECTS = [
-  { title: "GTT in tempo reale",
-    text: "Dove sono adesso bus e tram di Torino, con le posizioni aggiornate ogni 15 secondi.",
-    url: "progetti/gtt-live/" },
-  { title: "I servizi in mappa",
-    text: "Sanità, sport e locali di Torino da OpenStreetMap: una mappa dei servizi urbani che continuerà a crescere.",
-    url: "progetti/servizi/" },
-  { title: "L'affitto giusto",
-    text: "Il canone concordato isolato per isolato: le zone dell'accordo territoriale e un calcolatore dell'affitto.",
-    url: "progetti/affordable-housing/" }
-];
+// Città e progetti sono scritti direttamente nell'HTML (sezioni "Le città" e "Progetti").
 
 // Analisi in preparazione (compaiono nella sezione Analisi).
 const POSTS = [
@@ -388,43 +397,6 @@ const POSTS = [
 
 // I vecchi link alla mappa (…/#torino) portano alla nuova pagina dei servizi.
 if (location.hash === "#torino") location.replace("progetti/servizi/");
-
-/* ---------- città ---------- */
-const citiesEl = document.getElementById("cities");
-CITIES.forEach(c => {
-  const li = document.createElement("li");
-  const name = document.createElement("span");
-  name.className = "cname";
-  name.textContent = c.name;
-  const st = document.createElement("span");
-  st.className = "cstatus";
-  const a = document.createElement("a");
-  a.href = c.url;
-  a.textContent = c.label + " ↓";
-  st.appendChild(a);
-  li.append(name, st);
-  citiesEl.appendChild(li);
-});
-
-/* ---------- progetti ---------- */
-const projectsEl = document.getElementById("projects");
-PROJECTS.forEach(pr => {
-  const li = document.createElement("li");
-  const h3 = document.createElement("h3");
-  const a = document.createElement("a");
-  a.href = pr.url;
-  a.textContent = pr.title;
-  h3.appendChild(a);
-  const p = document.createElement("p");
-  p.textContent = pr.text;
-  const open = document.createElement("a");
-  open.className = "open";
-  open.href = pr.url;
-  open.textContent = "Apri";
-  open.setAttribute("aria-label", "Apri " + pr.title);
-  li.append(h3, p, open);
-  projectsEl.appendChild(li);
-});
 
 /* ---------- analisi in preparazione ---------- */
 document.querySelectorAll("[data-posts]").forEach(ul => {
