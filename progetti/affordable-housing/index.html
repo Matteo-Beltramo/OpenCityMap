@@ -215,6 +215,35 @@
   .seg input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: -2px; }
   .seg input:disabled + span { opacity: 0.4; cursor: not-allowed; }
 
+  /* blocco sub-fascia nel calcolatore */
+  .subbox { margin: 0 0 10px; padding: 10px 12px 8px; background: var(--btn-bg); border: 1px solid var(--line); border-radius: 10px; }
+  .subbox .field { margin-bottom: 6px; }
+  .sub-what { margin: 0 0 6px; font-size: 0.8125rem; color: var(--muted); }
+  .sub-what b { color: var(--ink); }
+  .sub-scale { list-style: none; margin: 0 0 8px; padding: 0; }
+  .sub-scale li { display: grid; grid-template-columns: 22px auto 1fr; align-items: baseline; gap: 8px; padding: 3px 0; border-top: 1px solid var(--line); font-size: 0.8125rem; }
+  .sub-scale b { font-family: var(--display); font-weight: 600; font-size: 1.0625rem; line-height: 1; text-align: center; }
+  .sub-scale span { font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .sub-scale em { font-style: normal; color: var(--muted); text-align: right; }
+  .sub-scale li.on { background: var(--btn-hover); border-radius: 6px; }
+  .subbox .punti { background: var(--surface); }
+  .punti summary { gap: 8px; }
+  .punti summary b { white-space: nowrap; }
+  .punti summary::after { margin-left: 4px; }
+  .punti summary .tot { margin-left: auto; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
+  .punti-intro { margin: 0 12px 6px; font-size: 0.75rem; color: var(--muted); }
+  .dot-gruppo { margin: 8px 12px 2px; font-size: 0.6875rem; font-weight: 650; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .dot { display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 8px; margin: 0 12px; padding: 5px 0; border-top: 1px solid var(--line); font-size: 0.8125rem; cursor: pointer; }
+  .dot input { margin: 0; accent-color: var(--accent); }
+  .dot .pt { font-weight: 650; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+  .dot.scelta { grid-template-columns: 1fr; gap: 4px; cursor: default; }
+  .dot.scelta select { width: 100%; padding: 6px 8px; font: 400 0.8125rem/1.3 var(--sans); color: var(--ink); background: var(--btn-bg); border: 1px solid var(--line); border-radius: 8px; }
+  @media (max-width: 640px) { .dot.scelta select { font-size: 16px; } }
+  .info-dot { list-style: none; margin: 0; padding: 0 12px; }
+  .info-dot li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-top: 1px solid var(--line); font-size: 0.8125rem; }
+  .info-dot li b { font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--muted); }
+  .info .more { margin: 0 0 10px; }
+
   /* riquadro "Altre maggiorazioni e superficie" */
   .more { margin: 2px 0 0; border: 1px solid var(--line); border-radius: 10px; background: var(--btn-bg); }
   .more summary { padding: 9px 12px; font-weight: 500; cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; }
@@ -231,6 +260,7 @@
   .checks input { margin: 0; accent-color: var(--accent); }
   .checks b { font-weight: 650; font-variant-numeric: tabular-nums; color: var(--muted); }
   .checks label.off { opacity: 0.45; cursor: not-allowed; }
+  .subbox.off .sub-what, .subbox.off .sub-scale, .subbox.off .punti { opacity: 0.45; }
   .result .note-in { margin: 8px 0 0; font-size: 0.75rem; color: var(--muted); }
   .result { margin: 12px 0 0; padding: 12px; background: var(--btn-bg); border: 1px solid var(--line); border-radius: 10px; font-variant-numeric: tabular-nums; }
   .result .lbl { margin: 0; color: var(--muted); font-size: 0.75rem; }
@@ -342,13 +372,27 @@
         <span>Superficie</span>
         <span class="mq"><input type="number" id="c-mq" inputmode="decimal" min="1" max="1000" step="1" value="70" aria-label="Superficie dell'alloggio in metri quadri"> m²</span>
       </label>
-      <div class="field" role="radiogroup" aria-labelledby="c-sub-lbl">
-        <span id="c-sub-lbl">Sub-fascia</span>
-        <div class="seg">
-          <label><input type="radio" name="sub" value="1" checked><span>1</span></label>
-          <label><input type="radio" name="sub" value="2"><span>2</span></label>
-          <label><input type="radio" name="sub" value="3"><span>3</span></label>
+      <!-- SUB-FASCIA: cos'è, le tre soglie e il calcolo dei punti a partire dalle dotazioni dell'alloggio -->
+      <div class="subbox" id="c-subbox">
+        <div class="field" role="radiogroup" aria-labelledby="c-sub-lbl">
+          <span id="c-sub-lbl">Sub-fascia</span>
+          <div class="seg">
+            <label><input type="radio" name="sub" value="1" checked><span>1</span></label>
+            <label><input type="radio" name="sub" value="2"><span>2</span></label>
+            <label><input type="radio" name="sub" value="3"><span>3</span></label>
+          </div>
         </div>
+        <p class="sub-what">Dice quanto è <b>dotato</b> l'alloggio: ogni dotazione (posto auto, cantina, ascensore, doppi vetri, metro vicina…) vale dei punti. Non sai quale scegliere? Conta i punti qui sotto.</p>
+        <ul class="sub-scale" aria-label="Le tre sub-fasce">
+          <li><b>1</b><span>6 punti o più</span><em>canone più alto</em></li>
+          <li><b>2</b><span>da 4,5 a 5,5 punti</span><em>intermedio</em></li>
+          <li><b>3</b><span>4 punti o meno</span><em>canone più basso</em></li>
+        </ul>
+        <details class="more punti" id="c-punti">
+          <summary><b>Conta i punti</b><span class="tot" id="c-punti-tot">0 punti</span></summary>
+          <p class="punti-intro">Spunta quello che ha l'alloggio: la sub-fascia si sceglie da sola.</p>
+          <div id="c-dotazioni"></div>
+        </details>
       </div>
       <label class="field">
         <span>Arredo</span>
@@ -394,7 +438,7 @@
       </details>
 
       <div class="result" id="c-out" aria-live="polite"></div>
-      <p class="hint">Valori dei contratti 3+2, usati anche per i transitori. La sub-fascia dipende dalle dotazioni dell'alloggio: <a href="#accordi" class="link-accordi">come si calcola</a>.</p>
+      <p class="hint">Valori dei contratti 3+2, usati anche per i transitori. Tutte le regole sono spiegate <a href="#accordi" class="link-accordi">in fondo alla pagina</a>.</p>
     </form>
 
     <!-- In fondo al pannello: la spiegazione degli accordi territoriali -->
@@ -405,7 +449,19 @@
       <h3>Le zone di Torino</h3>
       <p>Il territorio comunale è diviso in cinque zone, ognuna con un valore minimo e massimo al metro quadro al mese:</p>
       <ul class="zone-list" id="zone-list"></ul>
-      <p>Dentro ogni zona, tranne il Pregio, il valore dipende dalla sub-fascia. L'accordo la assegna con un punteggio sulle dotazioni dell'alloggio: posto auto, cantina, ascensore, tipo di riscaldamento, doppi vetri, porta blindata, metro entro 400 metri e altre. Più punti, sub-fascia più alta.</p>
+
+      <h3>Le sub-fasce</h3>
+      <p>Dentro ogni zona, tranne il Pregio, la forbice di valori cambia in base alla sub-fascia, cioè a quanto è dotato l'alloggio. Ogni dotazione vale 0,5 o 1 punto e la somma decide la sub-fascia:</p>
+      <ul class="sub-scale" aria-label="Le tre sub-fasce">
+        <li><b>1</b><span>6 punti o più</span><em>valori più alti</em></li>
+        <li><b>2</b><span>da 4,5 a 5,5 punti</span><em>valori intermedi</em></li>
+        <li><b>3</b><span>4 punti o meno</span><em>valori più bassi</em></li>
+      </ul>
+      <details class="more lista-punti">
+        <summary>Tutte le dotazioni e i loro punti</summary>
+        <div id="info-dotazioni"></div>
+      </details>
+      <p class="hint">Se si conta la cucina arredata tra le dotazioni, non si applica la maggiorazione per l'arredo.</p>
 
       <h3>Le maggiorazioni</h3>
       <p>Fuori dalla zona Pregio il canone può salire (o scendere) per alcune caratteristiche dell'alloggio e del contratto:</p>
@@ -794,6 +850,132 @@ function vaiA(id) {
 document.querySelectorAll('a[href="#accordi"]').forEach(a => a.addEventListener("click", e => { e.preventDefault(); vaiA("accordi"); }));
 document.getElementById("torna-calc").addEventListener("click", e => { e.preventDefault(); vaiA("calc"); });
 
+/* ---------- DOTAZIONI E PUNTI per la sub-fascia (Allegato 2 dell'accordo) ----------
+   Ogni voce è una casella (punti) oppure un menu (scelte: [testo, punti]) quando le varianti si escludono.
+   Soglie: 6 punti o più = sub-fascia 1; da 4,5 a 5,5 = sub-fascia 2; 4 o meno = sub-fascia 3.
+   Riuso: se l'accordo cambia, aggiorna punti e soglie qui; calcolatore e sezione informativa si aggiornano da soli. */
+const SOGLIE_SUB = { sub1: 6, sub2: 4.5 };
+const DOTAZIONI = [
+  { gruppo: "Spazi", voci: [
+    { id: "auto", label: "Posto auto o moto", scelte: [["Nessuno", 0], ["Scoperto nel cortile condominiale", 0.5], ["Coperto, o in cortile ad uso esclusivo", 1]] },
+    { id: "cantina", label: "Cantina ad uso esclusivo", punti: 1 },
+    { id: "soffitta", label: "Soffitta o sottotetto ad uso esclusivo", punti: 1 },
+    { id: "verde", label: "Area verde", scelte: [["Nessuna", 0], ["Condominiale a prato (con certificazione)", 0.5], ["Giardino o cortile ad uso esclusivo", 1]] },
+    { id: "balcone", label: "Balcone o terrazzo verandato", punti: 1 },
+    { id: "lavanderia", label: "Locale lavanderia con lavabo", punti: 0.5 }
+  ]},
+  { gruppo: "Impianti", voci: [
+    { id: "risc", label: "Riscaldamento", scelte: [["Altro o non so", 0], ["Centralizzato senza valvole termostatiche", 0.5], ["Autonomo, o centralizzato con valvole e contacalorie", 1]] },
+    { id: "clima", label: "Aria condizionata", scelte: [["No", 0], ["Impianto mobile", 0.5], ["Impianto fisso", 1]] },
+    { id: "gas", label: "Allacciamento al gas", punti: 0.5 },
+    { id: "sat", label: "Antenna satellitare centralizzata con presa in casa", punti: 1 },
+    { id: "video", label: "Videocitofono o videosorveglianza", punti: 1 }
+  ]},
+  { gruppo: "Edificio", voci: [
+    { id: "ascensore", label: "Ascensore e piano", scelte: [["Senza ascensore, dal secondo piano in su", 0], ["Con ascensore", 1], ["Senza ascensore, piano terra o rialzato", 1], ["Senza ascensore, primo piano", 0.5], ["Mansarda, ascensore fino al piano sotto", 0.5]] },
+    { id: "barriere", label: "Abbattimento barriere architettoniche", punti: 1 },
+    { id: "energia", label: "Efficientamento energetico negli ultimi 5 anni", punti: 1 },
+    { id: "sisma", label: "Interventi Sismabonus", punti: 1 }
+  ]},
+  { gruppo: "Alloggio", voci: [
+    { id: "bagni", label: "Bagni", scelte: [["Nessun bagno completo", 0], ["Un bagno completo", 0.5], ["Due bagni", 1.5], ["Tre bagni o più", 2]] },
+    { id: "porta", label: "Porta blindata con telaio metallico", punti: 1 },
+    { id: "vetri", label: "Doppi vetri su tutte le finestre", punti: 1 },
+    { id: "cucina", label: "Cucina arredata con frigo e lavatrice", punti: 1, nota: "niente maggiorazione arredo" },
+    { id: "ingresso", label: "Doppio ingresso (oltre 100 m²)", punti: 1 }
+  ]},
+  { gruppo: "Posizione", voci: [
+    { id: "metro", label: "Fermata della metro entro 400 m", punti: 1 }
+  ]}
+];
+const ptTxt = n => n.toLocaleString("it-IT") + (n === 1 ? " punto" : " punti");
+const subDaPunti = t => t >= SOGLIE_SUB.sub1 ? 1 : t >= SOGLIE_SUB.sub2 ? 2 : 3;
+
+// disegna la lista delle dotazioni nel calcolatore
+const dotEl = document.getElementById("c-dotazioni");
+DOTAZIONI.forEach(g => {
+  const h = document.createElement("p");
+  h.className = "dot-gruppo";
+  h.textContent = g.gruppo;
+  dotEl.appendChild(h);
+  g.voci.forEach(v => {
+    const lab = document.createElement("label");
+    if (v.scelte) {
+      lab.className = "dot scelta";
+      const sel = document.createElement("select");
+      sel.dataset.dot = v.id;
+      v.scelte.forEach(([t, pt]) => {
+        const o = document.createElement("option");
+        o.value = pt;
+        o.textContent = t + (pt ? " · " + ptTxt(pt) : "");
+        sel.appendChild(o);
+      });
+      const sp = document.createElement("span");
+      sp.textContent = v.label;
+      lab.append(sp, sel);
+    } else {
+      lab.className = "dot";
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.dataset.dot = v.id;
+      cb.value = v.punti;
+      const sp = document.createElement("span");
+      sp.textContent = v.label + (v.nota ? " (" + v.nota + ")" : "");
+      const pt = document.createElement("span");
+      pt.className = "pt";
+      pt.textContent = ptTxt(v.punti);
+      lab.append(cb, sp, pt);
+    }
+    dotEl.appendChild(lab);
+  });
+});
+
+// stessa lista, in sola lettura, nella sezione informativa
+const infoDotEl = document.getElementById("info-dotazioni");
+DOTAZIONI.forEach(g => {
+  const h = document.createElement("p");
+  h.className = "dot-gruppo";
+  h.textContent = g.gruppo;
+  const ul = document.createElement("ul");
+  ul.className = "info-dot";
+  g.voci.forEach(v => {
+    const righe = v.scelte ? v.scelte.filter(([, pt]) => pt > 0).map(([t, pt]) => [v.label + ": " + t.toLowerCase(), pt]) : [[v.label, v.punti]];
+    righe.forEach(([t, pt]) => {
+      const li = document.createElement("li");
+      const sp = document.createElement("span");
+      sp.textContent = t;
+      const b = document.createElement("b");
+      b.textContent = ptTxt(pt);
+      li.append(sp, b);
+      ul.appendChild(li);
+    });
+  });
+  infoDotEl.append(h, ul);
+});
+
+// contaPunti: somma i punti spuntati, scrive il totale e sceglie da sola la sub-fascia
+const totEl = document.getElementById("c-punti-tot");
+const scaleRows = [...document.querySelectorAll("#c-subbox .sub-scale li")];
+const cucinaCb = dotEl.querySelector('[data-dot="cucina"]');
+function contaPunti(sceltaAutomatica) {
+  let tot = 0;
+  dotEl.querySelectorAll("[data-dot]").forEach(el => {
+    if (el.type === "checkbox") { if (el.checked) tot += Number(el.value); }
+    else tot += Number(el.value);
+  });
+  const sub = subDaPunti(tot);
+  // finché non si spunta niente mostra solo i punti, per non contraddire la sub-fascia scelta a mano
+  totEl.textContent = sceltaAutomatica ? ptTxt(tot) + " · sub-fascia " + sub : ptTxt(tot);
+  if (sceltaAutomatica) radioSub.forEach(r => { r.checked = Number(r.value) === sub; });
+  return tot;
+}
+// evidenzia nella scaletta 1-2-3 la sub-fascia scelta
+function evidenziaSub() {
+  const sub = Number((radioSub.find(r => r.checked) || radioSub[0]).value);
+  scaleRows.forEach((li, i) => li.classList.toggle("on", i + 1 === sub));
+}
+dotEl.addEventListener("change", () => { contaPunti(true); aggiornaCalcolo(); });
+
 /* ---------- maggiorazioni dell'accordo (Capitolo IX) ----------
    Piccoli alloggi: la superficie convenzionale cresce del 30% fino a 41 m², del 25% fino a 51, del 20% fino a 67;
    tra 67 e 80 m² non può essere inferiore a 80,4 m². Le altre voci sono percentuali che si sommano
@@ -843,6 +1025,11 @@ function aggiornaCalcolo() {
 
   // in zona Pregio le maggiorazioni non valgono: i campi si spengono
   [selArredo, selApe, ...checks].forEach(el => { el.disabled = pregio; });
+  const cucinaNeiPunti = cucinaCb && cucinaCb.checked;
+  if (cucinaNeiPunti) { selArredo.value = "no"; selArredo.disabled = true; }   // l'accordo non permette le due cose insieme
+  document.getElementById("c-punti").querySelectorAll("input, select").forEach(el => { el.disabled = pregio; });
+  document.getElementById("c-subbox").classList.toggle("off", pregio);
+  evidenziaSub();
   selApe.disabled = pregio || chkNuovo.checked;   // classe energetica e edificio nuovo non si sommano
   checks.forEach(c => c.closest("label").classList.toggle("off", pregio));
 
@@ -856,8 +1043,9 @@ function aggiornaCalcolo() {
   let somma = 0;
   const voci = [];
   if (!pregio) {
-    const ar = ARREDO_PCT[selTipo.value][selArredo.value];
+    const ar = cucinaNeiPunti ? 0 : ARREDO_PCT[selTipo.value][selArredo.value];
     if (ar) { somma += ar; voci.push("arredo " + pct(ar)); }
+    if (cucinaNeiPunti) voci.push("cucina contata nei punti: niente maggiorazione arredo");
     const ape = chkNuovo.checked ? 0 : Number(selApe.value);
     if (ape) { somma += ape; voci.push("classe energetica " + pct(ape)); }
     checks.forEach(c => { if (c.checked) { const n = Number(c.dataset.pct); somma += n; voci.push(c.nextElementSibling.textContent.toLowerCase() + " " + pct(n)); } });
@@ -879,6 +1067,7 @@ function aggiornaCalcolo() {
 }
 [selZona, selTipo, selArredo, selApe, ...checks, ...radioSub].forEach(el => el.addEventListener("change", aggiornaCalcolo));
 [inMq, inBasso, inAcc, inBox].forEach(el => el.addEventListener("input", aggiornaCalcolo));
+contaPunti(false);
 aggiornaCalcolo();
 
 // cambio di tema del sistema (chiaro/scuro): cambia lo sfondo e il colore del bordo dell'isolato scelto
