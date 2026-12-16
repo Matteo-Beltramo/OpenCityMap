@@ -296,6 +296,15 @@
   .to-top { display: inline-block; margin-top: 4px; font-size: 0.8125rem; font-weight: 650; text-decoration: none; }
   .hint a { color: var(--accent); }
   .note { margin: 14px 0 0; font-size: 0.75rem; color: var(--muted); }
+  .note b { color: var(--ink); font-weight: 650; }
+  .note.limite { padding: 8px 10px; background: var(--btn-bg); border: 1px solid var(--line); border-radius: 8px; }
+  .note + .note { margin-top: 8px; }
+  /* etichetta "versione di prova" accanto al sottotitolo */
+  .tag { display: inline-block; margin-left: 4px; padding: 1px 7px; font-size: 0.6875rem; font-weight: 650; color: var(--ink); background: var(--btn-bg); border: 1px solid var(--line); border-radius: 999px; vertical-align: 1px; white-space: nowrap; }
+  /* avviso sotto il risultato: quando vale il calcolo */
+  .avviso { margin: 8px 0 0; padding: 10px 12px; font-size: 0.8125rem; line-height: 1.45; background: var(--btn-bg); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; }
+  .avviso b { display: block; margin-bottom: 2px; font-weight: 650; }
+  /* link "Segnalalo" nel fumetto dell'isolato */
   .note a { color: inherit; }
 
   .controls { position: fixed; z-index: 5; top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) + 16px); right: 16px; display: flex; flex-direction: column; gap: 6px; }
@@ -334,7 +343,7 @@
   <div class="panel-head">
     <div>
       <h1 id="title">L'affitto giusto</h1>
-      <p class="sub">Canone concordato a Torino · zone dell'accordo territoriale</p>
+      <p class="sub">Canone concordato a Torino · zone dell'accordo territoriale <span class="tag">versione di prova</span></p>
       <p class="status" id="status">Caricamento delle zone…</p>
     </div>
     <button type="button" class="panel-toggle" id="panel-toggle" aria-expanded="true" aria-controls="panel-body">Nascondi</button>
@@ -438,6 +447,11 @@
       </details>
 
       <div class="result" id="c-out" aria-live="polite"></div>
+      <!-- AVVISO: quando vale il calcolo. Tenerlo sempre vicino al risultato -->
+      <div class="avviso" role="note">
+        <b>Vale solo per i contratti a canone concordato, transitori e per studenti.</b>
+        I contratti a canone libero (4+4) non hanno questi limiti. È una stima: per il calcolo esatto rivolgiti a un sindacato inquilini o a un'associazione che ha firmato l'accordo.
+      </div>
       <p class="hint">Valori dei contratti 3+2, usati anche per i transitori. Tutte le regole sono spiegate <a href="#accordi" class="link-accordi">in fondo alla pagina</a>.</p>
     </form>
 
@@ -488,6 +502,7 @@
         <li><b>Per studenti universitari</b> · da 6 mesi a 3 anni</li>
       </ul>
       <p class="hint">Per le durate più lunghe del 3+2 l'accordo prevede valori un po' più alti di quelli del calcolatore.</p>
+      <p><b>Non rientrano</b> i contratti a canone libero (4+4): lì l'affitto lo decidono proprietario e inquilino, senza i limiti dell'accordo.</p>
 
       <h3>Documenti ufficiali</h3>
       <ul class="docs">
@@ -500,8 +515,17 @@
     </div>
 
     <p class="note">
-      Stima indicativa: le zone sono ricostruite abbinando lo stradario dell'accordo ai numeri civici del Comune;
-      per un indirizzo preciso fa fede l'accordo.
+      <b>Versione di prova, aggiornata a dicembre 2026.</b> Hai trovato un errore? <a href="#" id="segnala-generale">Scrivimi una mail</a>.
+    </p>
+    <!-- AVVERTENZA sul metodo: l'accordo va per civico, la mappa per isolato -->
+    <p class="note limite">
+      <b>Attenzione: la mappa è un'approssimazione.</b> L'accordo territoriale assegna la zona via per via e civico per civico,
+      quindi lo stesso isolato può avere lati in zone diverse a seconda della strada su cui si affacciano.
+      Qui ogni isolato ha una sola zona, quella della maggior parte dei suoi civici. Per un indirizzo preciso controlla lo
+      <a href="https://www.comune.torino.it/media/4178" target="_blank" rel="noopener">stradario ufficiale</a>.
+    </p>
+    <p class="note">
+      Zone ricostruite abbinando lo stradario dell'accordo ai numeri civici del Comune.
       Isolati: <a href="http://geoportale.comune.torino.it" target="_blank" rel="noopener">Comune di Torino – Geoportale</a>.
     </p>
   </div>
@@ -557,6 +581,9 @@ const OPACITA_SPENTA = 0.12;   // isolati delle altre zone quando ne evidenzi un
 
 // Superficie e zona proposte all'apertura del calcolatore.
 const MQ_INIZIALI = 70;
+
+// Dove arrivano le segnalazioni di errori (link "Scrivimi" in fondo al pannello).
+const EMAIL_SEGNALAZIONI = "matteo.beltramo227@gmail.com";
 const ZONA_INIZIALE = "Centro";
 
 // Bordo sottile degli isolati: dà forma anche a quelli più chiari, come i contorni in QGIS.
@@ -700,7 +727,7 @@ function stile(feature) {
     color: isDark() ? BORDO_ISOLATI.scuro : BORDO_ISOLATI.chiaro,
     opacity: acceso ? 1 : 0.3,
     fillColor: z ? VALORI[z].colore : COLORE_SENZA_ZONA,
-    fillOpacity: acceso ? OPACITA : OPACITA_SPENTA
+    fillOpacity: acceso ? 1 : OPACITA_SPENTA / OPACITA   // la trasparenza vera la dà il pane "isolati" (vedi sotto)
   };
 }
 const bordo = spessore => ({ stroke: true, weight: spessore, color: cssVar("--ink"), opacity: 1 });
@@ -732,7 +759,12 @@ function valoriDi(feature) {
 }
 
 // testo del fumetto che si apre toccando un isolato: zona, minimo, massimo e sub-fasce 1-2-3
-function testoPopup(feature) {
+// linkSegnala: prepara una mail con oggetto già scritto verso EMAIL_SEGNALAZIONI (link "Scrivimi" in fondo al pannello)
+function linkSegnala() {
+  return "mailto:" + EMAIL_SEGNALAZIONI + "?subject=" + encodeURIComponent("L'affitto giusto · segnalazione");
+}
+
+function testoPopup(feature, latlng) {
   const v = valoriDi(feature);
   if (!v) return '<p class="pp-zona">Zona non disponibile</p><p class="pp-range">Per questo isolato non è stata ricostruita la zona.</p>';
   let righe =
@@ -751,7 +783,7 @@ function testoPopup(feature) {
 
 function seleziona(layer, latlng) {
   // prima si apre il fumetto: chiudendo quello vecchio, il vecchio isolato torna normale (vedi "popupclose")
-  L.popup({ maxWidth: 300, autoPanPaddingTopLeft: [16, 80] }).setLatLng(latlng).setContent(testoPopup(layer.feature)).openOn(map);
+  L.popup({ maxWidth: 300, autoPanPaddingTopLeft: [16, 80] }).setLatLng(latlng).setContent(testoPopup(layer.feature, latlng)).openOn(map);
   selezionato = layer;
   layer.setStyle(bordo(3));
   layer.bringToFront();
@@ -783,10 +815,19 @@ if (FILE_CONFINE) {
 }
 
 const statusEl = document.getElementById("status");
+// Gli isolati stanno in un "pane" con la trasparenza applicata una volta sola, a tutto il livello:
+// così dove due isolati si sovrappongono il colore resta uguale invece di diventare più scuro.
+const paneIsolati = map.createPane("isolati");
+paneIsolati.style.zIndex = 400;
+paneIsolati.style.opacity = OPACITA;
+const tela = L.canvas({ pane: "isolati", padding: 0.5 });
+
 fetch(FILE_ZONE)
   .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
   .then(dati => {
     zoneLayer = L.geoJSON(dati, {
+      pane: "isolati",
+      renderer: tela,
       style: stile,
       onEachFeature: (feature, layer) => {
         // al passaggio del mouse l'isolato prende un bordo sottile
@@ -828,6 +869,8 @@ NOMI_ZONE.forEach(nome => {
 });
 inMq.value = MQ_INIZIALI;
 if (VALORI[ZONA_INIZIALE]) selZona.value = ZONA_INIZIALE;
+
+document.getElementById("segnala-generale").href = linkSegnala();
 
 /* ---------- sezione "Cosa sono gli accordi territoriali" ---------- */
 // elenco delle zone con i valori, preso dalla stessa tabella VALORI
@@ -1009,7 +1052,7 @@ function superficieConvenzionale(pregio) {
   if (!pregio) {
     const fascia = SUPERFICIE_PICCOLI.find(f => s <= f.fino);
     if (fascia) { s = s * fascia.coeff; nota = pct(Math.round((fascia.coeff - 1) * 100)) + " piccolo alloggio"; }
-    else if (s <= 80) { s = Math.max(s, SUPERFICIE_MINIMA_67_80); nota = "minimo 80,4 m²"; }
+    else if (s <= 80) { s = Math.max(s, SUPERFICIE_MINIMA_67_80); nota = "minimo previsto tra 67 e 80 m²"; }
   }
   return { mq: s, nota };
 }
@@ -1086,5 +1129,7 @@ darkQuery.addEventListener("change", () => {
   ridisegna();
 });
 </script>
+<!-- Contatore visite GoatCounter: conta le visite senza cookie. Statistiche su https://opencitymap.goatcounter.com -->
+<script data-goatcounter="https://opencitymap.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>
