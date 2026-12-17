@@ -4,7 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>L'affitto giusto · Canone concordato a Torino · Open City Map</title>
-<meta name="description" content="Le zone dell'accordo territoriale di Torino isolato per isolato, con un calcolatore del canone concordato.">
+<!-- ANTEPRIMA DEL LINK: titolo, testo e immagine che compaiono quando condividi questa pagina (WhatsApp, LinkedIn, Telegram…) -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="L'affitto giusto · Canone concordato a Torino">
+<meta property="og:description" content="Le zone dell'accordo territoriale di Torino lotto per lotto, con il calcolatore del canone concordato.">
+<meta property="og:url" content="https://matteo-beltramo.github.io/OpenCityMap/progetti/affordable-housing/">
+<meta property="og:site_name" content="Open City Map">
+<meta property="og:image" content="https://matteo-beltramo.github.io/OpenCityMap/img/anteprima-affitto.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="L'affitto giusto: palazzi di Torino colorati come le zone del canone concordato, con un cartello Affittasi">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="description" content="Le zone dell'accordo territoriale di Torino lotto per lotto, con un calcolatore del canone concordato.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600&family=Public+Sans:wght@400;500;650&display=swap">
@@ -360,7 +371,7 @@
     <div class="sec">
       <h2>Zone e valori (€/m² al mese)</h2>
       <ul class="legend" id="legend" aria-label="Legenda delle zone"></ul>
-      <p class="hint">Tocca una zona per evidenziarla, un isolato per vederne i valori.</p>
+      <p class="hint">Tocca una zona per evidenziarla, un'area della mappa per vederne i valori.</p>
     </div>
 
     <!-- Calcolatore: superficie convenzionale × valore al m², più le maggiorazioni dell'accordo -->
@@ -468,7 +479,7 @@
       </ul>
       <p class="hint">Per le durate più lunghe del 3+2 l'accordo prevede valori un po' più alti di quelli del calcolatore.</p>
       <p><b>Non rientrano</b> i contratti a canone libero (4+4): lì l'affitto lo decidono proprietario e inquilino, senza i limiti dell'accordo.</p>
-      
+
       <h3>Le zone di Torino</h3>
       <p>Il territorio comunale è diviso in cinque zone, ognuna con un valore minimo e massimo al metro quadro al mese:</p>
       <ul class="zone-list" id="zone-list"></ul>
@@ -504,6 +515,8 @@
       <h3>La superficie</h3>
       <p>Si misura al netto dei muri: l'abitazione conta al 100%, il box all'80%, cantine, soffitte, balconi e terrazze al 25%. Nelle mansarde conta al 100% solo la parte alta almeno 1,60 m; quella più bassa conta al 25%.</p>
 
+
+
       <h3>Documenti ufficiali</h3>
       <ul class="docs">
         <li><a href="https://www.comune.torino.it/media/4177" target="_blank" rel="noopener">Testo dell'accordo, con le maggiorazioni</a></li>
@@ -517,16 +530,19 @@
     <p class="note">
       <b>Versione di prova, aggiornata a dicembre 2026.</b> Hai trovato un errore? <a href="#" id="segnala-generale">Scrivimi una mail</a>.
     </p>
-    <!-- AVVERTENZA sul metodo: l'accordo va per civico, la mappa per isolato -->
+    <!-- AVVERTENZA sul metodo: l'accordo va per civico; la mappa è costruita sui lotti catastali e sui civici georeferenziati -->
     <p class="note limite">
-      <b>Attenzione: la mappa è un'approssimazione.</b> L'accordo territoriale assegna la zona via per via e civico per civico,
-      quindi lo stesso isolato può avere lati in zone diverse a seconda della strada su cui si affacciano.
-      Qui ogni isolato ha una sola zona, quella della maggior parte dei suoi civici. Per un indirizzo preciso controlla lo
+      <b>Attenzione: la mappa è un'approssimazione.</b> L'accordo territoriale assegna la zona via per via e civico per civico.
+      Questa mappa è stata costruita a partire dal parcellare catastale e dai numeri civici georeferenziati del Comune,
+      per avvicinarsi il più possibile allo stradario dell'accordo: ogni lotto prende la zona dei suoi civici,
+      cortili e lotti senza numero civico prendono quella del civico più vicino, e nei pochi lotti d'angolo
+      con civici in zone diverse ne vale una sola. Per un indirizzo preciso controlla lo
       <a href="https://www.comune.torino.it/media/4178" target="_blank" rel="noopener">stradario ufficiale</a>.
     </p>
     <p class="note">
       Zone ricostruite abbinando lo stradario dell'accordo ai numeri civici del Comune.
-      Isolati: <a href="http://geoportale.comune.torino.it" target="_blank" rel="noopener">Comune di Torino – Geoportale</a>.
+      Civici: <a href="http://geoportale.comune.torino.it" target="_blank" rel="noopener">Comune di Torino – Geoportale</a>.
+      Lotti: parcellare catastale (mosaico delle particelle).
     </p>
   </div>
 </section>
@@ -636,7 +652,7 @@ const TORINO = L.latLngBounds([45.006, 7.578], [45.140, 7.773]);
 // preferCanvas: disegna gli isolati su un'unica "tela" invece che uno per uno: con migliaia di poligoni è molto più veloce.
 const map = L.map("map", { zoomControl: false, minZoom: 10, maxZoom: 19, zoomSnap: 0.25, preferCanvas: true });
 map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
-map.attributionControl.addAttribution('Isolati: <a href="http://geoportale.comune.torino.it" target="_blank" rel="noopener">Comune di Torino</a> · Zone: accordo territoriale, elaborazione Open City Map');
+map.attributionControl.addAttribution('Civici: <a href="http://geoportale.comune.torino.it" target="_blank" rel="noopener">Comune di Torino</a> · Lotti: particelle catastali · Zone: accordo territoriale, elaborazione Open City Map');
 L.control.scale({ imperial: false, position: "bottomleft", maxWidth: 120 }).addTo(map);
 
 let baseLayer = null;
@@ -766,7 +782,7 @@ function linkSegnala() {
 
 function testoPopup(feature, latlng) {
   const v = valoriDi(feature);
-  if (!v) return '<p class="pp-zona">Zona non disponibile</p><p class="pp-range">Per questo isolato non è stata ricostruita la zona.</p>';
+  if (!v) return '<p class="pp-zona">Zona non disponibile</p><p class="pp-range">Per quest’area non è stata ricostruita la zona.</p>';
   let righe =
     '<tr><td>Minimo</td><td>' + dec2(v.min) + ' €</td></tr>' +
     '<tr><td>Massimo</td><td>' + dec2(v.max) + ' €</td></tr>';
@@ -782,11 +798,11 @@ function testoPopup(feature, latlng) {
 }
 
 function seleziona(layer, latlng) {
-  // prima si apre il fumetto: chiudendo quello vecchio, il vecchio isolato torna normale (vedi "popupclose")
+  // prima si apre il fumetto: chiudendo quello vecchio, la vecchia area torna normale (vedi "popupclose")
   L.popup({ maxWidth: 300, autoPanPaddingTopLeft: [16, 80] }).setLatLng(latlng).setContent(testoPopup(layer.feature, latlng)).openOn(map);
   selezionato = layer;
   layer.setStyle(bordo(3));
-  layer.bringToFront();
+  layer.bringToFront();   // il bordo marcato passa sopra le aree vicine
   const z = zonaDi(layer.feature);
   if (z) { selZona.value = z; aggiornaCalcolo(); }
 }
@@ -837,13 +853,14 @@ fetch(FILE_ZONE)
       }
     }).addTo(map);
 
-    // conta gli isolati per zona e scrive il riepilogo sotto il titolo
+    // conta le aree per zona e scrive il riepilogo sotto il titolo
+    // (ogni area = lotti catastali vicini della stessa zona, fusi in QGIS)
     const conta = {};
     let senza = 0;
     zoneLayer.eachLayer(l => { const z = zonaDi(l.feature); if (z) conta[z] = (conta[z] || 0) + 1; else senza++; });
     const tot = zoneLayer.getLayers().length;
-    statusEl.textContent = intero(tot) + " isolati" + (senza ? " · " + intero(senza) + " senza zona" : "");
-    if (senza) console.warn("Isolati senza zona riconosciuta:", senza, "— controlla il campo", CAMPO_ZONA);
+    statusEl.textContent = intero(tot) + " aree dai lotti catastali" + (senza ? " · " + intero(senza) + " senza zona" : "");
+    if (senza) console.warn("Aree senza zona riconosciuta:", senza, "— controlla il campo", CAMPO_ZONA);
     console.table(conta);
 
     areaDati = zoneLayer.getBounds();
